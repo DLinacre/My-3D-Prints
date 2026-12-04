@@ -1,0 +1,172 @@
+name: Build & Release Windows Helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. helper-v0.1.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark as a pre-release"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "helper-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-helper-release
+  cancel-in-progress: false
+
+jobs:
+  build-windows-installer:
+    name: Build My-3D-Prints-Helper (.msi & .exe) on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop-launcher/package-lock.json
+
+      - name: Install stable Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-launcher/src-tauri -> target
+
+      - name: Resolve release tag and version
+        shell: pwsh
+        id: meta
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}".Trim()
+            $pre = "${{ inputs.prerelease }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+            $pre = "false"
+          }
+          if ($tag -notmatch '^helper-v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            Write-Error "Tag '$tag' must look like helper-v0.1.0"
+            exit 1
+          }
+          $version = $tag -replace '^helper-v', ''
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$pre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Building tag $tag (version $version)"
+
+      - name: Sync version into package.json, tauri.conf.json and Cargo.toml
+        shell: pwsh
+        env:
+          HELPER_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $v = $env:HELPER_VERSION
+          Push-Location desktop-launcher
+          npm version $v --no-git-tag-version --allow-same-version
+          $confPath = "src-tauri/tauri.conf.json"
+          $conf = Get-Content $confPath -Raw | ConvertFrom-Json
+          $conf.version = $v
+          $conf | ConvertTo-Json -Depth 20 | Set-Content $confPath -Encoding utf8
+          $cargoPath = "src-tauri/Cargo.toml"
+          (Get-Content $cargoPath -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$v`"" | Set-Content $cargoPath -Encoding utf8NoBOM
+          Pop-Location
+
+      - name: Install Helper frontend dependencies
+        working-directory: desktop-launcher
+        run: npm ci
+
+      - name: Verify every catalogue URL matches the Rust allowlists
+        working-directory: desktop-launcher
+        run: npm run check:allowlist
+
+      - name: Build signed-by-publisher-check Tauri bundles (MSI + NSIS)
+        working-directory: desktop-launcher
+        env:
+          VITE_MY3DPRINTS_SITE_URL: ${{ vars.MY3DPRINTS_SITE_URL }}
+        run: npx tauri build --bundles msi,nsis
+
+      - name: Collect installers and generate SHA256SUMS.txt
+        shell: pwsh
+        id: collect
+        env:
+          HELPER_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $v = $env:HELPER_VERSION
+          $out = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          $bundleRoot = "desktop-launcher/src-tauri/target/release/bundle"
+          $msi = Get-ChildItem "$bundleRoot/msi/*.msi" | Select-Object -First 1
+          $exe = Get-ChildItem "$bundleRoot/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $msi -or -not $exe) {
+            Write-Error "Expected MSI and NSIS setup EXE were not produced."
+            exit 1
+          }
+
+          $msiName = "My-3D-Prints-Helper-$v-x64.msi"
+          $exeName = "My-3D-Prints-Helper-$v-x64-setup.exe"
+          Copy-Item $msi.FullName (Join-Path $out $msiName)
+          Copy-Item $exe.FullName (Join-Path $out $exeName)
+
+          $lines = @()
+          foreach ($name in @($msiName, $exeName)) {
+            $hash = (Get-FileHash (Join-Path $out $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += "$hash  $name"
+          }
+          $lines -join "`n" | Set-Content (Join-Path $out "SHA256SUMS.txt") -Encoding ascii
+
+          Get-ChildItem $out | Format-Table Name, Length
+          "outdir=$out" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Create or update GitHub Release with installers
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          HELPER_VERSION: ${{ steps.meta.outputs.version }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:RELEASE_TAG
+          $body = @"
+          ## My 3D Prints — Windows Helper $env:HELPER_VERSION
+
+          Free, open-source Windows 11 companion for Polaroid PlaySmart & ModelSmart 250S owners.
+
+          - **Recommended:** ``My-3D-Prints-Helper-$env:HELPER_VERSION-x64.msi`` (or the ``-setup.exe`` NSIS installer).
+          - Verify your download against ``SHA256SUMS.txt`` before running.
+          - This build is **not code-signed with a paid certificate**: Windows SmartScreen may warn. Only proceed if you downloaded it from this official ``DLinacre/My-3D-Prints`` release and its SHA-256 matches.
+          - WebView2 Evergreen bootstrapper is embedded visibly (never installed silently).
+
+          Safety: the Helper never runs installers, disables Windows security or stores passwords/serials.
+          "@
+          $body | Out-File -FilePath "$env:TEMP/helper-release-notes.md" -Encoding utf8
+
+          $exists = $false
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+
+          if (-not $exists) {
+            $argsList = @("release", "create", $tag, "--title", "Windows Helper $env:HELPER_VERSION", "--notes-file", "$env:TEMP/helper-release-notes.md")
+            if ($env:IS_PRERELEASE -eq "true") { $argsList += "--prerelease" }
+            gh @argsList
+          } else {
+            gh release edit $tag --notes-file "$env:TEMP/helper-release-notes.md"
+          }
+
+          gh release upload $tag release-assets/* --clobber
+          Write-Host "Published Windows Helper assets under tag $tag — /launcher now detects them automatically."

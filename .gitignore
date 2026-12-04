@@ -1,0 +1,45 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# testing & coverage
+/coverage
+/playwright-report/
+/test-results/
+/blob-report/
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# env files
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# tauri / rust
+desktop-launcher/node_modules/
+desktop-launcher/dist/
+desktop-launcher/src-tauri/target/
+desktop-launcher/src-tauri/gen/
+
+# local user exports
+*.my3dprint
