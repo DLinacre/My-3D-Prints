@@ -77,11 +77,47 @@ jobs:
 
       - name: Compile native Tauri app & bundle WiX MSI + NSIS EXE (real Windows build)
         working-directory: desktop-launcher
-        run: npx tauri build --bundles msi,nsis
+        shell: pwsh
+        run: |
+          $logFile = Join-Path $env:RUNNER_TEMP "tauri-build.log"
+          & npx tauri build --bundles msi,nsis 2>&1 | Tee-Object -FilePath $logFile
+          $exitCode = $LASTEXITCODE
+          if ($exitCode -ne 0) {
+            $tail = (Get-Content $logFile -Tail 140) -replace "\x1b\[[0-9;]*m", ""
+            $report = @(
+              "## Native Windows Tauri build FAILED (exit $exitCode)",
+              "",
+              "Last lines of ``npx tauri build --bundles msi,nsis`` on windows-latest:",
+              "",
+              '```text',
+              $tail,
+              '```'
+            ) -join "`n"
+            $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit $exitCode
+          }
+          if (Test-Path "src-tauri/Cargo.lock") {
+            Copy-Item "src-tauri/Cargo.lock" "$env:RUNNER_TEMP/Cargo.lock" -Force
+          }
 
       - name: Verify real MSI & NSIS binaries and generate SHA256SUMS.txt
         working-directory: desktop-launcher
-        run: npm run verify:installers
+        shell: pwsh
+        run: |
+          $out = (& npm run verify:installers 2>&1 | Out-String)
+          $code = $LASTEXITCODE
+          $clean = $out -replace "\x1b\[[0-9;]*m", ""
+          Write-Host $clean
+          $status = if ($code -eq 0) { "PASSED" } else { "FAILED (exit $code)" }
+          @(
+            "## Native Windows installer verification — $status",
+            "",
+            '```text',
+            $clean.TrimEnd(),
+            '```',
+            ""
+          ) -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($code -ne 0) { exit $code }
 
       - name: Record Authenticode signature status honestly
         shell: pwsh
@@ -94,7 +130,6 @@ jobs:
             "release-assets/My-3D-Prints-Helper-$env:HELPER_VERSION-x64-setup.exe"
           )
           $lines = @(
-            "",
             "### Authenticode signature status",
             ""
           )
