@@ -30,7 +30,7 @@ test.describe("Project library, 3D preview & backups", () => {
     await page.getByTestId("confirm-printer-button").click();
 
     await page.goto("/first-project");
-    await expect(page.getByText("NON-FUNCTIONAL decorative learning model only")).toBeVisible();
+    await expect(page.locator("#main-content").getByText("NON-FUNCTIONAL decorative learning model only")).toBeVisible();
     await expect(page.getByTestId("three-canvas").first()).toBeVisible();
     await expect(page.getByTestId("model-width").first()).toContainText("mm", { timeout: 15_000 });
 

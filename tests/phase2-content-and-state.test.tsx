@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { LocalBackupReminder } from "@/components/LocalBackupReminder";
+import { clearAllData, createProject, setMeta } from "@/lib/db";
 import {
   learnerStore,
   PrinterProvider,
@@ -419,5 +421,42 @@ describe("Phase 2 — local-only backup reminder logic", () => {
     expect(ok.level).toBe("up-to-date");
     expect(ok.needsAttention).toBe(false);
     expect(ok.detail).toContain("nothing syncs");
+  });
+
+  it("LocalBackupReminder refreshes LIVE on IndexedDB changes without remounting", async () => {
+    render(
+      <Harness>
+        <LocalBackupReminder />
+      </Harness>,
+    );
+    const reminder = screen.getByTestId("local-backup-reminder");
+    await waitFor(() => expect(reminder).toHaveAttribute("data-backup-level", "nothing-yet"));
+
+    // Creating a project on the same page (e.g. via /projects modal) updates immediately.
+    await act(async () => {
+      await createProject({ name: "Live reminder project" });
+    });
+    await waitFor(() => expect(reminder).toHaveAttribute("data-backup-level", "never-backed-up"));
+    expect(reminder).toHaveTextContent("No project backup exported yet");
+
+    // Recording a full-backup history entry flips it to up-to-date without remounting.
+    await act(async () => {
+      await setMeta("backup-history", [
+        {
+          id: "test-export",
+          type: "export-all",
+          filename: "My-3D-Prints-Backup-2026-12-05.my3dprint",
+          projectCount: 1,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+    });
+    await waitFor(() => expect(reminder).toHaveAttribute("data-backup-level", "up-to-date"));
+
+    // Wiping all data resets it live as well.
+    await act(async () => {
+      await clearAllData();
+    });
+    await waitFor(() => expect(reminder).toHaveAttribute("data-backup-level", "nothing-yet"));
   });
 });

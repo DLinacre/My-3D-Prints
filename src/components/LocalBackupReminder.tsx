@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, FileArchive, HardDriveDownload, Loader2, ShieldCheck } from "lucide-react";
-import { getMeta, listProjects, type BackupHistoryEntry } from "@/lib/db";
+import { DATA_CHANGED_EVENT, getMeta, listProjects, type BackupHistoryEntry } from "@/lib/db";
 import { downloadFullBackupAndRecord } from "@/lib/backupExport";
 import { getBackupReminderStatus } from "@/lib/backupReminder";
 import { formatDateTime } from "@/lib/format";
@@ -21,23 +21,64 @@ export function LocalBackupReminder({ compact = false }: { compact?: boolean }) 
 
   useEffect(() => {
     let active = true;
-    Promise.all([listProjects(), getMeta<BackupHistoryEntry[]>("backup-history")])
-      .then(([projects, backupHistory]) => {
-        if (!active) return;
-        setProjectCount(projects.length);
-        const newest = projects.reduce<number>((max, p) => {
-          const t = Date.parse(p.updatedAt);
-          return Number.isFinite(t) && t > max ? t : max;
-        }, 0);
-        setLatestActivity(newest > 0 ? new Date(newest).toISOString() : null);
-        setHistory(backupHistory ?? []);
-        setLoaded(true);
-      })
-      .catch(() => {
-        if (active) setLoaded(true);
+    let queued = false;
+    let inFlight = false;
+    let rerun = false;
+
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (active) load();
       });
+    }
+
+    function load() {
+      if (inFlight) {
+        rerun = true;
+        return;
+      }
+      inFlight = true;
+      Promise.all([listProjects(), getMeta<BackupHistoryEntry[]>("backup-history")])
+        .then(([projects, backupHistory]) => {
+          if (!active) return;
+          setProjectCount(projects.length);
+          const newest = projects.reduce<number>((max, p) => {
+            const t = Date.parse(p.updatedAt);
+            return Number.isFinite(t) && t > max ? t : max;
+          }, 0);
+          setLatestActivity(newest > 0 ? new Date(newest).toISOString() : null);
+          setHistory(backupHistory ?? []);
+          setLoaded(true);
+        })
+        .catch(() => {
+          if (active) setLoaded(true);
+        })
+        .finally(() => {
+          inFlight = false;
+          if (rerun && active) {
+            rerun = false;
+            schedule();
+          }
+        });
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") schedule();
+    }
+
+    // Refresh without remounting when projects/files/logs/imports change in this tab,
+    // or when the user returns to this tab after editing in another tab/window.
+    schedule();
+    window.addEventListener(DATA_CHANGED_EVENT, schedule);
+    window.addEventListener("focus", schedule);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       active = false;
+      window.removeEventListener(DATA_CHANGED_EVENT, schedule);
+      window.removeEventListener("focus", schedule);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 

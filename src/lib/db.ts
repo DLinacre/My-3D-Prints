@@ -87,6 +87,15 @@ export class LocalStorageError extends Error {
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+export const DATA_CHANGED_EVENT = "my3dprints:data-changed";
+
+/** Notifies same-tab subscribers (e.g. LocalBackupReminder) after an IndexedDB write commits. */
+export function notifyDataChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+  }
+}
+
 export function isIndexedDBSupported(): boolean {
   return typeof window !== "undefined" && typeof window.indexedDB !== "undefined";
 }
@@ -269,6 +278,7 @@ export async function createProject(input: {
   const { store, tx } = await getStore("projects", "readwrite");
   store.add(project);
   await txDone(tx);
+  notifyDataChanged();
   return project;
 }
 
@@ -294,6 +304,7 @@ export async function putProject(project: Project): Promise<Project> {
   const { store, tx } = await getStore("projects", "readwrite");
   store.put(updated);
   await txDone(tx);
+  notifyDataChanged();
   return updated;
 }
 
@@ -328,6 +339,7 @@ export async function addProjectFile(input: {
     }
   };
   await txDone(tx);
+  notifyDataChanged();
   return stripBlob(record);
 }
 
@@ -355,6 +367,7 @@ export async function deleteProjectFile(fileId: string): Promise<void> {
   const { store, tx } = await getStore("files", "readwrite");
   store.delete(fileId);
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export async function addPhoto(input: {
@@ -377,6 +390,7 @@ export async function addPhoto(input: {
   const { store, tx } = await getStore("photos", "readwrite");
   store.put(record);
   await txDone(tx);
+  notifyDataChanged();
   return stripBlob(record);
 }
 
@@ -398,6 +412,7 @@ export async function deletePhoto(photoId: string): Promise<void> {
   const { store, tx } = await getStore("photos", "readwrite");
   store.delete(photoId);
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export async function addPrintLog(
@@ -411,6 +426,7 @@ export async function addPrintLog(
   const { store, tx } = await getStore("printLogs", "readwrite");
   store.put(record);
   await txDone(tx);
+  notifyDataChanged();
   return record;
 }
 
@@ -426,6 +442,7 @@ export async function deletePrintLog(logId: string): Promise<void> {
   const { store, tx } = await getStore("printLogs", "readwrite");
   store.delete(logId);
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
@@ -440,6 +457,7 @@ export async function deleteProject(projectId: string): Promise<void> {
     };
   }
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export async function getAllData(): Promise<{
@@ -463,6 +481,7 @@ export async function setMeta<T>(key: string, value: T): Promise<void> {
   const { store, tx } = await getStore("meta", "readwrite");
   store.put({ key, value });
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export async function getMeta<T>(key: string): Promise<T | null> {
@@ -477,6 +496,7 @@ export async function deleteMeta(key: string): Promise<void> {
   const { store, tx } = await getStore("meta", "readwrite");
   store.delete(key);
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export async function clearAllData(): Promise<void> {
@@ -486,6 +506,7 @@ export async function clearAllData(): Promise<void> {
     tx.objectStore(name).clear();
   }
   await txDone(tx);
+  notifyDataChanged();
 }
 
 export interface LibraryStats {
