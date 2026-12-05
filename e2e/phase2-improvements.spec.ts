@@ -202,7 +202,7 @@ test.describe("Improvement Phase 2", () => {
     const errors = trackPageErrors(page);
 
     await page.goto("/downloads#ultimaker-cura");
-    const curaCard = page.locator("#ultimaker-cura");
+    const curaCard = page.locator("#main-content #ultimaker-cura");
     await expect(curaCard).toContainText("5.14.0");
     await expect(curaCard.getByText("Recommended first")).toHaveCount(0);
     const notice = curaCard.getByTestId("cura-compatibility-notice");
@@ -212,11 +212,11 @@ test.describe("Improvement Phase 2", () => {
 
     await confirmPrinter(page, "playsmart");
     await page.goto("/learn/understanding-filament");
-    await expect(page.getByTestId("step-explanation")).not.toContainText(/smells mild/i);
+    await expect(page.locator("#main-content").getByTestId("step-explanation")).not.toContainText(/smells mild/i);
 
     await page.getByTestId("next-step-button").click();
     await expect(page.getByTestId("step-title")).toContainText("PLA still puts invisible particles into the air");
-    await expect(page.getByTestId("step-explanation")).toContainText("does NOT mean the air is harmless");
+    await expect(page.locator("#main-content").getByTestId("step-explanation")).toContainText("does NOT mean the air is harmless");
     await expect(page.getByRole("link", { name: /HSE RR1146/i })).toHaveAttribute(
       "href",
       "https://webarchive.nationalarchives.gov.uk/ukgwa/20241206190319/https://www.hse.gov.uk/research/rrhtm/rr1146.htm",
@@ -233,7 +233,7 @@ test.describe("Improvement Phase 2", () => {
     const errors = trackPageErrors(page);
 
     await page.goto("/");
-    const homeReminder = page.getByTestId("local-backup-reminder");
+    const homeReminder = page.locator("#main-content").getByTestId("local-backup-reminder");
     await expect(homeReminder).toContainText(/this browser only/i);
     await expect(homeReminder).toHaveAttribute("data-backup-level", "nothing-yet");
 
@@ -241,9 +241,13 @@ test.describe("Improvement Phase 2", () => {
     await page.getByTestId("new-project-button").click();
     await page.locator("#new-project-name").fill("Backup reminder test stand");
     await page.getByTestId("create-project-submit").click();
+    // Wait until the async IndexedDB save + client navigation to /projects/[id] finish
+    // before navigating anywhere else (prevents unloading mid-write).
+    await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Backup reminder test stand");
 
     await page.goto("/projects");
-    const reminder = page.getByTestId("local-backup-reminder");
+    const reminder = page.locator("#main-content").getByTestId("local-backup-reminder");
     await expect(reminder).toHaveAttribute("data-backup-level", "never-backed-up");
     await expect(reminder).toContainText("No project backup exported yet");
 

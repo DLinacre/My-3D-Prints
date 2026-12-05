@@ -225,6 +225,7 @@ const confirmPlaySmartOn = async (p) => {
   await p.getByTestId("new-project-button").click();
   await p.locator("#new-project-name").fill("Phone stand v1");
   await p.getByTestId("create-project-submit").click();
+  await p.waitForURL(/\/projects\/[^/]+$/);
   await p.goto(baseURL + "/");
   await p.getByTestId("local-backup-reminder").scrollIntoViewIfNeeded();
   await p.waitForTimeout(350);

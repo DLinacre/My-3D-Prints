@@ -13,6 +13,7 @@ import {
   type ProjectFileRecord,
   type PhotoRecord,
   type PrintLog,
+  notifyDataChanged,
 } from "./db";
 import { createId } from "./format";
 
@@ -494,5 +495,6 @@ export async function importBackup(
     tx.onerror = () => reject(new BackupValidationError("Import failed while writing to local storage."));
   });
 
+  notifyDataChanged();
   return { importedCount: payload.projects.length, replacedCount };
 }

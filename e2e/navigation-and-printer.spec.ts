@@ -151,18 +151,21 @@ test("theme toggle, text-size cycle and settings persist across reload", async (
 
 test("download centre shows honest Polaroid unavailability and verified free tools", async ({ page }) => {
   await page.goto("/downloads");
-  const smartPrep = page.getByTestId("software-card-polaroid-smartprep");
+  // Scope to #main-content: React 19 Suspense streaming briefly stages a hidden copy
+  // under <div hidden id="S:0"> before swapping it into <main>.
+  const main = page.locator("#main-content");
+  const smartPrep = main.getByTestId("software-card-polaroid-smartprep");
   await expect(smartPrep).toContainText(/DOWNLOAD UNAVAILABLE/i);
   await expect(smartPrep.getByRole("link", { name: /Download/i })).toHaveCount(0);
 
-  const cura = page.getByTestId("software-card-ultimaker-cura");
+  const cura = main.getByTestId("software-card-ultimaker-cura");
   await expect(cura).toContainText("5.14.0");
   await expect(cura.getByTestId("download-ultimaker-cura")).toHaveAttribute(
     "href",
     "https://github.com/Ultimaker/Cura/releases/download/5.14.0/UltiMaker-Cura-5.14.0-win64-X64.exe",
   );
 
-  const tinkercad = page.getByTestId("software-card-tinkercad");
+  const tinkercad = main.getByTestId("software-card-tinkercad");
   await expect(tinkercad).toContainText(/Runs in your browser/i);
   await expect(tinkercad.getByTestId("open-tinkercad")).toHaveAttribute("href", "https://www.tinkercad.com/");
 });
