@@ -197,9 +197,10 @@ describe("GitHub Actions workflow safety gates (static contract)", () => {
     const build = native.jobs.build;
     expect(build["runs-on"]).toBe("windows-latest");
     const commands = stepScripts(build);
-    expect(commands).toContain("npx tauri build --bundles msi,nsis");
-    expect(commands).toContain("npm run verify:installers");
-    expect(commands).toContain("Get-AuthenticodeSignature");
+    expect(commands).toContain('"--bundles", "msi,nsis"');
+    expect(commands).toContain("verify-installers.mjs");
+    expect(commands).toContain("check-runs");
+        expect(commands).toContain("Get-AuthenticodeSignature");
   });
 
   it("release publishes ONLY after reviewed main gate + native Windows build + SHA-256 re-verification", () => {

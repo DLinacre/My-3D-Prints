@@ -102,6 +102,7 @@ jobs:
     name: Windows Helper — native Windows MSI & EXE build + asset verification
     permissions:
       contents: read
+      checks: write
     uses: ./.github/workflows/windows-installer.yml
     with:
       retention_days: 7

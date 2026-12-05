@@ -132,6 +132,7 @@ jobs:
     needs: verify-main-gate
     permissions:
       contents: read
+      checks: write
     uses: ./.github/workflows/windows-installer.yml
     with:
       site_url: ${{ vars.MY3DPRINTS_SITE_URL || '' }}
