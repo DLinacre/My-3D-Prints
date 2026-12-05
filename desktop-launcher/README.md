@@ -81,7 +81,9 @@ npm run verify:installers
 
 ## Native Windows CI on every PR
 
-Reusable workflow [`.github/workflows/windows-installer.yml`](../.github/workflows/windows-installer.yml) runs on **`windows-latest`** (stable MSVC Rust + Node 22 + `Swatinem/rust-cache`) both on every PR (via `ci.yml` job `windows-native-installer`) and before any release. It compiles the real Rust app + WiX `.msi` + NSIS `.exe`, runs `npm run verify:installers`, records `Get-AuthenticodeSignature` status in the job summary without pretending unsigned binaries are signed, and uploads `windows-helper-installers`.
+Reusable workflow [`.github/workflows/windows-installer.yml`](../.github/workflows/windows-installer.yml) runs on **`windows-latest`** (stable MSVC Rust + Node 22 + `Swatinem/rust-cache`) both on every PR (via `ci.yml` job `windows-native-installer`) and before any release. It compiles the real Rust app + WiX `.msi` + NSIS `.exe`, runs `scripts/verify-installers.mjs`, checks `Get-AuthenticodeSignature` without pretending unsigned binaries are signed, uploads `windows-helper-installers`, and publishes a **`Windows Helper — native build & verification report`** Check Run (requires `checks: write`, granted only to this build job) containing verified byte sizes, SHA-256 hashes and Authenticode status — or the compiler/bundler stdout+stderr tails on failure.
+
+**Verified on real CI (run [`47512060075`](https://github.com/DLinacre/My-3D-Prints/actions/runs/47512060075)):** MSI `6,283,264` bytes (OLE2) + NSIS EXE `4,826,854` bytes (PE), `SHA256SUMS.txt` re-verified, Authenticode `NotSigned`; cold build 21m56s (warm cache runs are much faster). Native build caught and fixed a real cross-platform issue: Vite previously walked up to the Next.js root `postcss.config.mjs` (`@tailwindcss/postcss`), which fails on Windows CI where root `node_modules` is absent; `desktop-launcher/vite.config.ts` now sets `css.postcss = { plugins: [] }` because the Helper uses plain hand-written CSS.
 
 ## Publishing a release via GitHub Actions
 
@@ -101,7 +103,7 @@ Workflow: [`.github/workflows/launcher-release.yml`](../.github/workflows/launch
 
 1. **Settings → Environments → New environment:** create **`production-release`**, add yourself as a **Required reviewer** (and optionally restrict deployment branches to `main` / `helper-v*` tags). Without this environment, GitHub blocks the publish stage safely.
 2. *(Optional)* **Settings → Secrets and variables → Actions → Variables:** set `MY3DPRINTS_SITE_URL` to your deployed web app URL (compiled into **Open My 3D Prints**).
-3. In a reviewed PR to `main`, bump the version in `desktop-launcher/package.json` (+ lockfile), `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `Cargo.lock`, and merge it.
+3. In a reviewed PR to `main`, bump the version in `desktop-launcher/package.json` (+ lockfile), `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and merge it. *(If `src-tauri/Cargo.lock` has not been committed yet, run `cargo generate-lockfile` inside `src-tauri/` on any machine with Rust installed and commit it in that PR so CI dependency resolution is fully pinned.)*
 4. Run **Actions → Build & Release Windows Helper** from `main` (tick `confirm_main_reviewed`, enter e.g. `helper-v0.1.0`) **or** push tag `helper-v0.1.0` on the merged `main` commit, then approve the `production-release` deployment once the native Windows build passes.
 
 As soon as that release is published, the website's **`/launcher`** page automatically detects the `My-3D-Prints-Helper*.msi` / `.exe` assets and shows the real download buttons plus `SHA256SUMS.txt`.
