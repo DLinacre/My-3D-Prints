@@ -11,6 +11,7 @@ import {
   Loader2,
   Search,
 } from "lucide-react";
+import { LocalBackupReminder } from "@/components/LocalBackupReminder";
 import { NewProjectButton } from "@/components/ProjectDialogs";
 import { useToast } from "@/components/Toast";
 import {
@@ -136,13 +137,14 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-7">
+      <LocalBackupReminder compact />
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div>
           <p className="text-sky font-extrabold uppercase tracking-wider text-sm">My Project Library</p>
           <h1 className="mt-1 text-3xl sm:text-4xl font-extrabold text-text">My Projects</h1>
           <p className="mt-2 text-lg text-muted max-w-2xl">
-            Keep your designs, 3D previews, notes, photos and print results in one place. Stored privately on this
-            device — no sign-up.
+            Keep your designs, 3D previews, notes, photos and print results in one place. Stored in THIS browser on
+            THIS computer only — no account and no sync across browsers or devices.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row flex-wrap gap-3">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Laptop, ShieldAlert } from "lucide-react";
 import { SOFTWARE_CATALOGUE, type SoftwareCategory } from "@/data/software";
+import { PRINTERS } from "@/data/printers";
 import { usePrinter } from "@/components/PrinterProvider";
 import { SoftwareCard } from "@/components/SoftwareCard";
 
@@ -18,14 +19,15 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export default function DownloadsPage() {
-  const { printerId, hasVerifiedPrinter, printer } = usePrinter();
+  const { printerId, hasVerifiedPrinter, hasExpectedPrinter, expectedPrinterId, printer } = usePrinter();
+  const filterPrinterId = hasVerifiedPrinter ? printerId : hasExpectedPrinter ? expectedPrinterId : null;
   const [filter, setFilter] = useState<Filter>("all");
   const [onlyRelevant, setOnlyRelevant] = useState(true);
 
   const visible = SOFTWARE_CATALOGUE.filter((item) => {
     if (filter !== "all" && item.category !== filter) return false;
-    if (onlyRelevant && printerId) {
-      if (item.relevantPrinters !== "all" && !item.relevantPrinters.includes(printerId)) return false;
+    if (onlyRelevant && filterPrinterId) {
+      if (item.relevantPrinters !== "all" && !item.relevantPrinters.includes(filterPrinterId)) return false;
     }
     return true;
   });
@@ -57,6 +59,14 @@ export default function DownloadsPage() {
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
+
+      {hasExpectedPrinter && expectedPrinterId && (
+        <div className="rounded-2xl border-2 border-amber/50 bg-amber-soft p-4 text-text">
+          <strong className="text-amber">Expected printer preview ({PRINTERS[expectedPrinterId].name}):</strong>{" "}
+          nothing here confirms your machine. Wait for your box before installing slicers — check your original SD
+          card first, and never download SmartPrep or Polaroid Prep from mirror sites.
+        </div>
+      )}
 
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter software by type">

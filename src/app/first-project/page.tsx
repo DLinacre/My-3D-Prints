@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Cable, CircleDot, Smartphone } from "lucide-react";
+import { ArrowRight, Cable, CircleDot, PlayCircle, Smartphone } from "lucide-react";
 import { GUIDED_EXERCISES } from "@/data/firstProject";
 import { FirstProjectDesigner, UtilityStlCard } from "@/components/FirstProjectDesigner";
 import { LessonPlayer } from "@/components/LessonPlayer";
+import { LocalBackupReminder } from "@/components/LocalBackupReminder";
 
 type ExerciseId = (typeof GUIDED_EXERCISES)[number]["id"];
 
@@ -28,6 +29,18 @@ export default function FirstProjectPage() {
           Start with something small, quick and support-free. Either build it yourself in Tinkercad using the
           one-step-at-a-time guide below, or download our ready-made practice STL to learn slicing first.
         </p>
+      </div>
+
+      <div className="card p-4 sm:p-5 border-accent/40 bg-accent-soft/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <p className="text-text font-semibold">
+          Finished designing or downloaded a practice STL? Check your original SD card and slicer gates before trying
+          to print it.
+        </p>
+        <Link href="/first-print" className="btn btn-primary shrink-0">
+          <PlayCircle className="h-5 w-5" aria-hidden="true" />
+          Go to My First Print
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </div>
 
       {/* Exercise picker */}
@@ -119,13 +132,15 @@ export default function FirstProjectPage() {
 
       <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <p className="text-text font-semibold">
-          Got your .stl file? Next, learn how to turn it into a print file.
+          Got your .stl file? Next, check your original SD card and verify slicer settings before printing.
         </p>
-        <Link href="/learn/preparing-a-print" className="btn btn-primary shrink-0">
-          Lesson 9: Prepare your print
+        <Link href="/first-print" className="btn btn-primary shrink-0">
+          My First Print checklist
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </Link>
       </div>
+
+      <LocalBackupReminder compact />
     </div>
   );
 }

@@ -11,12 +11,15 @@ import {
   Home,
   Laptop,
   Moon,
+  PackageOpen,
+  PlayCircle,
   Printer,
   Settings,
   Sparkles,
   Sun,
   Type,
 } from "lucide-react";
+import { PRINTERS } from "@/data/printers";
 import { usePreferences } from "./PreferencesProvider";
 import { usePrinter } from "./PrinterProvider";
 import { InstallPWAButton, OnlineIndicator } from "./PWA";
@@ -25,6 +28,7 @@ export const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home, exact: true },
   { href: "/printer", label: "My Printer", icon: Printer, exact: false },
   { href: "/learn", label: "Beginner Course", icon: BookOpenCheck, exact: false },
+  { href: "/first-print", label: "My First Print", icon: PlayCircle, exact: false },
   { href: "/first-project", label: "My First Project", icon: Sparkles, exact: false },
   { href: "/projects", label: "My Projects", icon: Boxes, exact: false },
   { href: "/downloads", label: "Downloads", icon: Download, exact: false },
@@ -33,13 +37,13 @@ export const NAV_ITEMS = [
   { href: "/settings", label: "Settings", icon: Settings, exact: false },
 ] as const;
 
-const MOBILE_TABS = [
-  NAV_ITEMS[0],
-  NAV_ITEMS[2],
-  NAV_ITEMS[4],
-  NAV_ITEMS[3],
-  NAV_ITEMS[5],
-];
+// Mobile bottom tabs: Home, Learn, Projects, First Print (/first-print), Software.
+const MOBILE_TAB_HREFS = ["/", "/learn", "/projects", "/first-print", "/downloads"] as const;
+const MOBILE_TABS = MOBILE_TAB_HREFS.map((href) => {
+  const item = NAV_ITEMS.find((nav) => nav.href === href);
+  if (!item) throw new Error(`Missing NAV_ITEMS entry for mobile tab ${href}`);
+  return item;
+});
 
 export function BrandMark({ size = 40 }: { size?: number }) {
   return (
@@ -62,7 +66,7 @@ export function BrandMark({ size = 40 }: { size?: number }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { preferences, updatePreferences } = usePreferences();
-  const { printer, printerId } = usePrinter();
+  const { printer, printerId, hasExpectedPrinter, expectedPrinterId } = usePrinter();
 
   const isActive = (href: string, exact: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -130,18 +134,26 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <span className="text-xs font-bold uppercase tracking-wider text-muted">Your printer</span>
             <span className="mt-1 flex items-center gap-2 font-bold text-text">
-              <Printer className="h-5 w-5 text-accent shrink-0" aria-hidden="true" />
+              {hasExpectedPrinter && expectedPrinterId ? (
+                <PackageOpen className="h-5 w-5 text-amber shrink-0" aria-hidden="true" />
+              ) : (
+                <Printer className="h-5 w-5 text-accent shrink-0" aria-hidden="true" />
+              )}
               <span className="truncate">
                 {printerId
                   ? printerId === "other-polaroid"
                     ? "Other Polaroid (unverified)"
                     : printer.shortName
-                  : "Not identified yet"}
+                  : hasExpectedPrinter && expectedPrinterId
+                    ? `Expected: ${PRINTERS[expectedPrinterId].shortName}`
+                    : "Not identified yet"}
               </span>
             </span>
-            {!printerId && (
-              <span className="mt-1 block text-sm font-semibold text-accent">Tap to identify →</span>
-            )}
+            {hasExpectedPrinter && expectedPrinterId ? (
+              <span className="mt-1 block text-xs font-bold text-amber">Not confirmed — lessons locked</span>
+            ) : !printerId ? (
+              <span className="mt-1 block text-sm font-semibold text-accent">Identify or mark not arrived →</span>
+            ) : null}
           </Link>
           <InstallPWAButton compact />
         </div>
@@ -161,7 +173,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="text-sm text-muted font-medium truncate">
                 {printerId
                   ? `Showing guidance for: ${printer.name}`
-                  : "Identify your printer to unlock exact Polaroid steps"}
+                  : hasExpectedPrinter && expectedPrinterId
+                    ? `Expecting ${PRINTERS[expectedPrinterId].name} (not confirmed — machine lessons locked)`
+                    : "Identify your printer (or mark not arrived yet) to unlock exact Polaroid steps"}
               </span>
             </div>
 
@@ -222,7 +236,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <footer className="hidden lg:block border-t border-border px-10 py-5 text-sm text-muted">
           <div className="max-w-[88rem] mx-auto flex flex-wrap items-center justify-between gap-2">
-            <span>My 3D Prints · Free &amp; open source · Your projects stay in this browser.</span>
+            <span>My 3D Prints · Free &amp; open source · Stored in THIS browser on THIS computer only — no cloud sync. Export backups from Files &amp; Backups.</span>
             <span>Links &amp; manuals last checked 4 Dec 2026 · Not affiliated with Polaroid or Denner.</span>
           </div>
         </footer>
@@ -240,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             const shortLabel =
               item.label === "Beginner Course"
                 ? "Learn"
-                : item.label === "My First Project"
+                : item.label === "My First Print"
                   ? "First Print"
                   : item.label === "My Projects"
                     ? "Projects"

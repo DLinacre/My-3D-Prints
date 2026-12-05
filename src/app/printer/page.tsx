@@ -10,12 +10,15 @@ import {
   CheckCircle2,
   ExternalLink,
   HelpCircle,
+  Lock,
+  PackageOpen,
   Printer as PrinterIcon,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import { PRINTERS, type PrinterId } from "@/data/printers";
+import { PRINTERS, type PrinterId, type VerifiedPrinterId } from "@/data/printers";
 import { usePrinter } from "@/components/PrinterProvider";
+import { PreArrivalChecklist } from "@/components/PreArrivalChecklist";
 import { StepDiagram } from "@/components/StepDiagram";
 import { SpeechControls } from "@/components/SpeechControls";
 import { Modal } from "@/components/Modal";
@@ -23,7 +26,7 @@ import { useToast } from "@/components/Toast";
 import { NoDataBadge, NoVerifiedBadge, ValueOrNoData, VerifiedBadge } from "@/components/StatusBadge";
 import { deleteMeta, getMeta, setMeta, validatePhotoFile } from "@/lib/db";
 
-type WizardView = "choose" | "not-sure" | "other" | "confirm";
+type WizardView = "choose" | "not-sure" | "not-arrived" | "other" | "confirm";
 
 export default function PrinterPage() {
   const {
@@ -31,8 +34,11 @@ export default function PrinterPage() {
     printer,
     printerId,
     hasVerifiedPrinter,
+    hasExpectedPrinter,
+    expectedPrinterId,
     state,
     selectPrinter,
+    setExpectedPrinter,
     clearPrinter,
     setSerialNote,
   } = usePrinter();
@@ -40,7 +46,8 @@ export default function PrinterPage() {
 
   const [editing, setEditing] = useState(false);
   const [view, setView] = useState<WizardView>("choose");
-  const [candidate, setCandidate] = useState<PrinterId | null>(null);
+  const [candidate, setCandidate] = useState<VerifiedPrinterId | null>(null);
+  const [physicalConfirmed, setPhysicalConfirmed] = useState(false);
   const [customName, setCustomName] = useState("");
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [labelPhotoUrl, setLabelPhotoUrl] = useState<string | null>(null);
@@ -78,9 +85,28 @@ export default function PrinterPage() {
     }
   };
 
+  const openConfirm = (id: VerifiedPrinterId) => {
+    setCandidate(id);
+    setPhysicalConfirmed(false);
+    setView("confirm");
+  };
+
+  const saveExpected = (id: VerifiedPrinterId) => {
+    setExpectedPrinter(id);
+    setCandidate(null);
+    setPhysicalConfirmed(false);
+    setEditing(false);
+    setView("choose");
+    showToast(
+      `Saved as EXPECTED: ${PRINTERS[id].name} — NOT confirmed yet. Loading, calibration and printing lessons stay locked until you check the real printer's label.`,
+      "info",
+    );
+  };
+
   const confirmSelection = (id: PrinterId, otherName = "") => {
     selectPrinter(id, otherName);
     setCandidate(null);
+    setPhysicalConfirmed(false);
     setEditing(false);
     setView("choose");
     if (id === "playsmart" || id === "modelsmart-250s") {
@@ -293,6 +319,27 @@ export default function PrinterPage() {
           </div>
         </div>
 
+        {hasVerifiedPrinter && (
+          <div className="card p-5 sm:p-6 border-amber/45 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-text">
+                Slicer software status: {printer.officialSlicerName}
+              </h2>
+              <span className="badge bg-amber-soft text-amber border-amber/50">No verified drop-in replacement</span>
+            </div>
+            <p className="text-text leading-relaxed">{printer.alternativeSlicerNote}</p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/first-print" className="btn btn-primary">
+                Open First Print checklist
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link href="/downloads" className="btn btn-secondary">
+                Software Download Centre
+              </Link>
+            </div>
+          </div>
+        )}
+
         {hasVerifiedPrinter && printer.manual && (
           <div className="card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -352,20 +399,136 @@ export default function PrinterPage() {
     );
   }
 
+  // ---- Expected printer ("not arrived yet") — NEVER confirmed, machine lessons stay locked ----
+  if (!printerId && hasExpectedPrinter && expectedPrinterId && !editing) {
+    const expectedProfile = PRINTERS[expectedPrinterId];
+    return (
+      <div className="space-y-7 max-w-6xl">
+        <div className="card p-5 sm:p-7 border-2 border-amber/55 bg-amber-soft/40">
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+            <div className="space-y-3 min-w-0 flex-1">
+              <span
+                className="badge bg-amber-soft text-amber border-amber/60"
+                data-testid="expected-printer-badge"
+              >
+                <PackageOpen className="h-4 w-4" aria-hidden="true" />
+                EXPECTED — NOT CONFIRMED YET
+              </span>
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-text">
+                Expecting a {expectedProfile.name}
+              </h1>
+              <p className="text-lg text-text max-w-3xl leading-relaxed">
+                You told us you believe a <strong>{expectedProfile.name} ({expectedProfile.modelNumber})</strong> is
+                on its way. Until you physically check the real machine&apos;s identification label and features,
+                loading, calibration and printing instructions stay{" "}
+                <strong className="text-amber">locked</strong>.
+              </p>
+              <p className="text-muted">
+                Meanwhile you can use Lesson 1 (What is a 3D printer?), Lessons 7–8 (finding &amp; designing models),
+                My Projects and this pre-arrival checklist.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2.5 shrink-0 lg:w-72">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(true);
+                  openConfirm(expectedPrinterId);
+                }}
+                className="btn btn-primary btn-xl w-full"
+                data-testid="printer-arrived-button"
+              >
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                My printer has arrived — check label
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("choose");
+                  setEditing(true);
+                }}
+                className="btn btn-secondary w-full"
+              >
+                Change expected model
+              </button>
+            </div>
+          </div>
+
+          <details className="mt-5 rounded-xl border border-border bg-surface p-4">
+            <summary className="cursor-pointer font-extrabold text-text">
+              Verified original box contents ({expectedProfile.boxContentsSource})
+            </summary>
+            <ul className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 list-none p-0">
+              {expectedProfile.boxContents.map((part) => (
+                <li key={part} className="flex items-start gap-2 text-muted">
+                  <Check className="h-4 w-4 text-accent shrink-0 mt-1" aria-hidden="true" />
+                  {part}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm text-amber font-semibold">
+              Buying second-hand? Ask the seller which of these original parts are still included before paying.
+            </p>
+          </details>
+        </div>
+
+        <PreArrivalChecklist expectedPrinterId={expectedPrinterId} />
+
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => setShowResetConfirm(true)}
+            className="text-sm font-semibold text-muted hover:text-rose underline"
+          >
+            Clear expected printer
+          </button>
+        </div>
+
+        <Modal
+          open={showResetConfirm}
+          onClose={() => setShowResetConfirm(false)}
+          title="Clear your expected printer?"
+          description="Your projects and pre-arrival ticks are kept. You can pick a printer again at any time."
+        >
+          <div className="flex flex-col sm:flex-row justify-end gap-3">
+            <button type="button" onClick={() => setShowResetConfirm(false)} className="btn btn-secondary" data-autofocus>
+              Keep expected printer
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearPrinter();
+                setShowResetConfirm(false);
+                setEditing(true);
+                setView("choose");
+                showToast("Expected printer cleared.", "info");
+              }}
+              className="btn btn-danger"
+            >
+              Clear expected printer
+            </button>
+          </div>
+        </Modal>
+      </div>
+    );
+  }
+
   // ---- Identification wizard ----
   const wizardText =
     view === "choose"
       ? "Step 1: Which Polaroid printer do you have? Choose the picture that looks like your machine, or tap Not sure."
       : view === "not-sure"
         ? "Compare three easy clues: where the screen is, which side the plastic sits on, and the size. PlaySmart has a front screen and a separate round scale on the right. ModelSmart 250S has a top screen, a big front door, and a cartridge holder screwed to the left."
-        : view === "other"
+        : view === "not-arrived"
+          ? "Your printer has not arrived yet. Choose which printer you believe is coming. We will save it as EXPECTED, not confirmed. Loading, calibration and printing lessons stay locked until the real printer arrives and you check its label and features. Meanwhile you can get your Windows PC and table ready with our pre-arrival checklist."
+          : view === "other"
           ? "Another Polaroid model: you can type its name if you know it. We will clearly show NO VERIFIED INFORMATION for machine-specific settings rather than guessing."
           : `Please confirm your choice: ${candidate ? PRINTERS[candidate].name : ""}. You can change this at any time.`;
 
   return (
     <div className="space-y-6 max-w-6xl">
       <div>
-        {printerId && (
+        {(printerId || expectedPrinterId) && (
           <button type="button" onClick={() => setEditing(false)} className="mb-3 inline-flex items-center gap-2 text-muted font-bold hover:text-text">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to my printer
@@ -377,7 +540,9 @@ export default function PrinterPage() {
             ? "Which Polaroid printer do you have?"
             : view === "not-sure"
               ? "Let’s work it out from 3 easy clues"
-              : view === "other"
+              : view === "not-arrived"
+                ? "Printer not arrived yet?"
+                : view === "other"
                 ? "Another Polaroid model"
                 : "Does this look right?"}
         </h1>
@@ -396,10 +561,7 @@ export default function PrinterPage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => {
-                  setCandidate(id);
-                  setView("confirm");
-                }}
+                onClick={() => openConfirm(id)}
                 className="card p-5 text-left hover:border-accent border-2 transition-colors group"
                 data-testid={`choose-${id}`}
               >
@@ -456,6 +618,106 @@ export default function PrinterPage() {
               Continue <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setView("not-arrived")}
+            className="card p-6 md:col-span-2 text-left border-2 border-amber/45 bg-amber-soft/60 hover:border-amber transition-colors flex flex-col sm:flex-row items-start sm:items-center gap-5"
+            data-testid="choose-not-arrived"
+          >
+            <span className="shrink-0 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-amber/20 text-amber">
+              <PackageOpen className="h-8 w-8" aria-hidden="true" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-2xl font-extrabold text-text">I haven&apos;t received my printer yet</span>
+              <span className="mt-1 block text-muted text-[1.02rem]">
+                Save what you believe is coming as <strong className="text-text">EXPECTED</strong> and get a simple
+                pre-arrival checklist. Machine lessons stay locked until it arrives and you check its label.
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-2 font-extrabold text-amber shrink-0">
+              Pre-arrival checklist <ArrowRight className="h-5 w-5" aria-hidden="true" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {view === "not-arrived" && (
+        <div className="space-y-6 max-w-4xl">
+          <div className="card p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[1fr_1.1fr] gap-5 items-center">
+            <StepDiagram kind="parcel-waiting" />
+            <div className="space-y-3">
+              <span className="badge bg-amber-soft text-amber border-amber/50">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                EXPECTED — never unlocks machine lessons
+              </span>
+              <h2 className="text-2xl font-extrabold text-text">Which printer do you believe is coming?</h2>
+              <p className="text-lg text-text leading-relaxed">
+                We&apos;ll prepare a pre-arrival checklist for that model. Loading plastic, bed levelling,
+                calibration and printing stay locked until the printer is physically with you and you confirm its
+                identification label and features.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="card p-5 flex flex-col border-2 hover:border-accent transition-colors">
+              <div className="[&_figcaption]:hidden rounded-xl overflow-hidden border border-border bg-bg">
+                <StepDiagram kind="anatomy-playsmart" />
+              </div>
+              <h3 className="mt-4 text-xl font-extrabold text-text">Polaroid PlaySmart</h3>
+              <p className="mt-1 text-sm text-muted flex-1">
+                Order listing says PlaySmart or PL-1001-00 · small open frame · front screen · separate round scale on
+                the right · takes open 1.75 mm spools.
+              </p>
+              <button
+                type="button"
+                onClick={() => saveExpected("playsmart")}
+                className="mt-4 btn btn-primary btn-xl w-full"
+                data-testid="expect-playsmart"
+              >
+                I believe it&apos;s a Polaroid PlaySmart
+              </button>
+            </div>
+
+            <div className="card p-5 flex flex-col border-2 hover:border-sky transition-colors">
+              <div className="[&_figcaption]:hidden rounded-xl overflow-hidden border border-border bg-bg">
+                <StepDiagram kind="anatomy-250s" />
+              </div>
+              <h3 className="mt-4 text-xl font-extrabold text-text">Polaroid ModelSmart 250S</h3>
+              <p className="mt-1 text-sm text-muted flex-1">
+                Order listing says ModelSmart 250S or PL-1000-00 · large enclosed blue-trim door · top screen · uses
+                discontinued chipped 750 g cartridges — check one is included before buying.
+              </p>
+              <button
+                type="button"
+                onClick={() => saveExpected("modelsmart-250s")}
+                className="mt-4 btn btn-secondary btn-xl w-full"
+                data-testid="expect-modelsmart-250s"
+              >
+                I believe it&apos;s a ModelSmart 250S
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={() => setView("choose")} className="btn btn-secondary btn-xl">
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                selectPrinter("unsure");
+                showToast("Saved as 'not sure yet'. Only general lessons are unlocked.", "info");
+                setEditing(false);
+                setView("choose");
+              }}
+              className="btn btn-ghost btn-xl"
+            >
+              I don&apos;t know which one was ordered
+            </button>
+          </div>
         </div>
       )}
 
@@ -496,10 +758,10 @@ export default function PrinterPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-            <button type="button" onClick={() => { setCandidate("playsmart"); setView("confirm"); }} className="btn btn-primary btn-xl">
+            <button type="button" onClick={() => openConfirm("playsmart")} className="btn btn-primary btn-xl">
               Mine is a PlaySmart
             </button>
-            <button type="button" onClick={() => { setCandidate("modelsmart-250s"); setView("confirm"); }} className="btn btn-primary btn-xl">
+            <button type="button" onClick={() => openConfirm("modelsmart-250s")} className="btn btn-primary btn-xl">
               Mine is a ModelSmart 250S
             </button>
             <button
@@ -570,22 +832,53 @@ export default function PrinterPage() {
                 {clue}
               </li>
             ))}
+            <li className="flex items-start gap-2.5 text-text font-semibold">
+              <ShieldAlert className="h-5 w-5 text-amber shrink-0 mt-0.5" aria-hidden="true" />
+              {candidate === "playsmart"
+                ? "Identification label: switch OFF and unplug first, then check the base label says Polaroid PlaySmart / PL-1001-00."
+                : "Identification label: check the rear label or outer box says ModelSmart 250S / PL-1000-00 (serial PL-250-…). Never lift alone."}
+            </li>
           </ul>
+
+          <label className="flex items-start gap-3 rounded-2xl border-2 border-accent/50 bg-accent-soft p-4 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={physicalConfirmed}
+              onChange={(e) => setPhysicalConfirmed(e.target.checked)}
+              className="mt-1 h-6 w-6 shrink-0 accent-[var(--accent)]"
+              data-testid="physical-confirm-checkbox"
+            />
+            <span className="text-[1.05rem] font-bold text-text">
+              The printer is physically here with me now, and I checked its identification label and the features
+              above.
+            </span>
+          </label>
+
           <div className="flex flex-col sm:flex-row gap-3">
             <button
               type="button"
               onClick={() => confirmSelection(candidate)}
+              disabled={!physicalConfirmed}
               className="btn btn-primary btn-xl flex-1"
               data-testid="confirm-printer-button"
             >
               <Check className="h-6 w-6" aria-hidden="true" />
-              Yes, this is my printer
+              Yes, I checked the label — confirm my printer
             </button>
             <button type="button" onClick={() => setView("choose")} className="btn btn-secondary btn-xl">
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               No, go back
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => saveExpected(candidate)}
+            className="text-sm font-bold text-amber hover:underline inline-flex items-center gap-1.5"
+            data-testid="save-as-expected-instead"
+          >
+            <PackageOpen className="h-4 w-4" aria-hidden="true" />
+            It hasn&apos;t arrived yet — save as EXPECTED instead
+          </button>
         </div>
       )}
     </div>

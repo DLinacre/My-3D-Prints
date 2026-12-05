@@ -12,6 +12,7 @@ import {
   SOFTWARE_CATALOGUE,
   type SoftwareItem,
 } from "@shared/software";
+import { CURA_COMPATIBILITY } from "@shared/curaStatus";
 import {
   BrandCube,
   IconBook,
@@ -852,11 +853,34 @@ function SoftwareList({
             </p>
 
             {compat && (
-              <div className="callout">
-                <IconShield size={20} />
+              <div
+                className={
+                  item.id === "ultimaker-cura" || item.id === "prusaslicer"
+                    ? "callout callout-amber"
+                    : "callout"
+                }
+              >
+                {item.id === "ultimaker-cura" || item.id === "prusaslicer" ? (
+                  <IconWarning size={20} />
+                ) : (
+                  <IconShield size={20} />
+                )}
                 <p className="small">
                   <strong>Your printer:</strong> {compat}
                 </p>
+              </div>
+            )}
+
+            {item.id === "ultimaker-cura" && (
+              <div className="callout callout-amber">
+                <IconWarning size={20} />
+                <div className="small stack" style={{ gap: 6 }}>
+                  <strong>Download verified — PlaySmart setup NOT verified</strong>
+                  <span>{CURA_COMPATIBILITY.availabilityFact}</span>
+                  <span>{CURA_COMPATIBILITY.historicalFact}</span>
+                  <span>{CURA_COMPATIBILITY.missingProfilesFact}</span>
+                  <span>{CURA_COMPATIBILITY.unverifiedFact}</span>
+                </div>
               </div>
             )}
 

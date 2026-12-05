@@ -18,6 +18,7 @@ import {
 import type { SoftwareItem } from "@/data/software";
 import { usePrinter } from "./PrinterProvider";
 import { NoDataBadge, NoVerifiedBadge, UnavailableBadge, ValueOrNoData, VerifiedBadge } from "./StatusBadge";
+import { CuraCompatibilityNotice } from "./CuraCompatibilityNotice";
 
 export function SoftwareCard({ item }: { item: SoftwareItem }) {
   const { printerId, hasVerifiedPrinter } = usePrinter();
@@ -29,10 +30,13 @@ export function SoftwareCard({ item }: { item: SoftwareItem }) {
   const relevantToCurrent =
     item.relevantPrinters === "all" || (printerId ? item.relevantPrinters.includes(printerId) : true);
   const compatText = printerId ? item.printerCompatibility[printerId] : undefined;
+  const isCura = item.id === "ultimaker-cura";
+  const unverifiedPrinterProfile = isCura || item.id === "prusaslicer";
 
   return (
     <article
-      className={`card p-5 sm:p-6 flex flex-col ${isUnavailable ? "border-amber/40" : ""}`}
+      id={item.id}
+      className={`card scroll-mt-24 p-5 sm:p-6 flex flex-col ${isUnavailable || isCura ? "border-amber/50" : ""}`}
       data-testid={`software-card-${item.id}`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -48,6 +52,9 @@ export function SoftwareCard({ item }: { item: SoftwareItem }) {
         )}
         {item.beginnerPriority === "start-here" && (
           <span className="badge bg-accent-soft text-accent border-accent/40">Recommended first</span>
+        )}
+        {isCura && (
+          <span className="badge bg-amber-soft text-amber border-amber/50">PlaySmart G-code unverified</span>
         )}
         {printerId && !relevantToCurrent && (
           <span className="badge bg-elevated text-muted border-border">For a different printer</span>
@@ -71,7 +78,7 @@ export function SoftwareCard({ item }: { item: SoftwareItem }) {
       {compatText && (
         <p
           className={`mt-4 rounded-xl border p-3.5 text-sm font-semibold ${
-            hasVerifiedPrinter && relevantToCurrent && !isUnavailable
+            hasVerifiedPrinter && relevantToCurrent && !isUnavailable && !unverifiedPrinterProfile
               ? "border-accent/35 bg-accent-soft text-text"
               : "border-border bg-elevated text-muted"
           }`}
@@ -118,6 +125,12 @@ export function SoftwareCard({ item }: { item: SoftwareItem }) {
           </dd>
         </div>
       </dl>
+
+      {isCura && (
+        <div className="mt-4">
+          <CuraCompatibilityNotice />
+        </div>
+      )}
 
       <div className="mt-4 space-y-2 text-sm">
         <p className="flex items-start gap-2 text-muted">
@@ -260,7 +273,7 @@ export function SoftwareCard({ item }: { item: SoftwareItem }) {
             {item.id === "ultimaker-cura" && (
               <li className="pt-2 border-t border-border">
                 <Link href="/learn/installing-software" className="inline-flex items-center gap-2 font-extrabold text-accent hover:underline">
-                  Open illustrated Lesson 6 (exact Cura numbers for PlaySmart)
+                  Open Lesson 6 (Cura 4.5.0 guide vs 5.14.0 — what is verified)
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </li>

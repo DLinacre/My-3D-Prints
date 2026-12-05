@@ -1,5 +1,7 @@
 import type { PrinterId, VerifiedPrinterId } from "./printers";
 import { isVerifiedPrinter } from "./printers";
+import { EMISSIONS_CITATION, EMISSIONS_SOURCES } from "./safety";
+import type { ExternalSourceLink } from "./safety";
 
 export type DiagramKind =
   | "anatomy-general"
@@ -73,7 +75,14 @@ export type DiagramKind =
   | "grinder-parts"
   | "grinder-lid"
   | "phone-stand-shape"
-  | "cable-organiser-shape";
+  | "cable-organiser-shape"
+  | "parcel-waiting"
+  | "spool-look"
+  | "pc-prep"
+  | "dont-buy-yet"
+  | "airflow-distance"
+  | "cura-version-gap"
+  | "sd-sample-file";
 
 export interface Callout {
   x: number; // percentage 0..100
@@ -94,6 +103,10 @@ export interface LessonStep {
   source: string;
   actionLabel?: string;
   externalLink?: { label: string; href: string };
+  /** Official Polaroid 3D video ID from OFFICIAL_VIDEOS (PlaySmart only). */
+  videoId?: string;
+  /** Extra primary references (e.g. HSE + NIOSH) shown as short links. */
+  extraSources?: ExternalSourceLink[];
 }
 
 export interface Lesson {
@@ -162,7 +175,7 @@ export const LESSONS: Lesson[] = [
         explanation:
           "Plastic travels from the spool, down the guide tube, through motorised gears, and into the heated nozzle. The nozzle squeezes out a hair-thin line of soft plastic.",
         safety:
-          "The nozzle gets hotter than an oven — around 200°C. Never touch the nozzle or reach inside while the printer is on or moving.",
+          "The nozzle gets hot enough to melt plastic and burn skin in a split second. Never touch the nozzle or reach inside while the printer is on, hot or moving.",
         diagram: "filament-path",
         source: "Polaroid User Guides — Safety Instructions (p. 4)",
       },
@@ -192,9 +205,9 @@ export const LESSONS: Lesson[] = [
         appliesTo: "all",
         title: "Choose a safe, steady table",
         explanation:
-          "Put the printer on a flat, solid table near a wall socket. Keep the room dry and airy, away from curtains, paper, drinks and busy walkways.",
-        why: "Wobble causes wavy prints. Moving air or draughts can make plastic cool unevenly and lift off the bed.",
-        safety: "Keep the wall socket easy to reach so you can unplug quickly if needed.",
+          "Put the printer on a flat, solid table in a ventilated room, away from where you sit all day, and away from curtains, paper, drinks and busy walkways.",
+        why: "Wobble causes wavy prints. Gentle room ventilation clears invisible printing particles without a cold draught blowing straight onto the bed.",
+        safety: "Keep the wall socket easy to reach so you can unplug quickly. Do not put the printer in a closed bedroom or right beside your desk chair.",
         diagram: "safe-table",
         source: "Polaroid User Guides — Safety Instructions (p. 4)",
       },
@@ -275,7 +288,8 @@ export const LESSONS: Lesson[] = [
         explanation:
           "Place the Polaroid Precise Filament Holder & Scale on the table to the RIGHT of the printer. Sit the spool on it so it can spin freely.",
         diagram: "scale-right",
-        source: "Polaroid PlaySmart User Guide, p. 6",
+        source: "Polaroid PlaySmart User Guide, p. 6 & official Polaroid 3D tutorial",
+        videoId: "playsmart-holder",
       },
       {
         id: "l2-s5-250s",
@@ -324,7 +338,8 @@ export const LESSONS: Lesson[] = [
           "On the front screen, choose English and tap Start. You can skip Wi-Fi and the mobile app for now — tap Next until you reach Finish.",
         why: "You can print from an SD card or USB stick without Wi-Fi or the phone app. Firmware update servers may no longer be available since Polaroid 3D support closed.",
         diagram: "lcd-welcome",
-        source: "Polaroid PlaySmart User Guide, p. 7",
+        source: "Polaroid PlaySmart User Guide, p. 7 & official Polaroid 3D setup video",
+        videoId: "playsmart-setup",
       },
       {
         id: "l2-s8-250s",
@@ -352,10 +367,24 @@ export const LESSONS: Lesson[] = [
         appliesTo: "all",
         title: "Start with PLA",
         explanation:
-          "Filament is plastic thread wound onto a reel. PLA is the easiest type to print, smells mild, and is what came in your printer's box.",
+          "Filament is plastic thread wound onto a reel. PLA is the easiest type for beginners to print, and PLA is what came in a new PlaySmart or 250S box.",
         why: "PLA melts predictably and shrinks very little, so your first object is much more likely to stick and succeed.",
         diagram: "pla-petg",
         source: "Polaroid User Guides — Box Contents & Technical Specifications",
+      },
+      {
+        id: "l3-s1b",
+        appliesTo: "all",
+        title: "PLA still puts invisible particles into the air",
+        explanation:
+          "Melting ANY plastic — including PLA — releases tiny invisible particles and chemical vapours (VOCs). A mild or sweet smell does NOT mean the air is harmless.",
+        why: "UK HSE (RR1146) and US NIOSH (2024-103) both measured ultrafine particles and VOCs from PLA. PLA usually emits less than ABS, but it is not emission-free, and long-term effects are uncertain.",
+        safety:
+          "Print in a well-ventilated room, watch the first layer, then step back instead of sitting beside the printer. Keep children, pets and anyone with asthma away while it runs, and follow the Polaroid manual and filament safety sheet.",
+        tip: "HSE RR1146 advises using filament from a reputable supplier and — once you have a verified profile — the lowest nozzle temperature inside the maker's recommended range. With a filtered/ventilated enclosure, HSE allowed about 20 minutes after printing before opening it.",
+        diagram: "airflow-distance",
+        source: EMISSIONS_CITATION,
+        extraSources: [EMISSIONS_SOURCES.hseRR1146, EMISSIONS_SOURCES.nioshSummary, EMISSIONS_SOURCES.nioshGuide],
       },
       {
         id: "l3-s2-play",
@@ -465,7 +494,8 @@ export const LESSONS: Lesson[] = [
         why: "Cold plastic cannot be pushed through the nozzle. Heating first protects the motor and gears.",
         tip: "A brief knocking sound during loading can just be the faster loading motor (manual p. 26). You can tap X to cancel while heating.",
         diagram: "lcd-load",
-        source: "Polaroid PlaySmart User Guide, pp. 8, 26",
+        source: "Polaroid PlaySmart User Guide, pp. 8, 26 & official Polaroid 3D load video",
+        videoId: "playsmart-load",
       },
       {
         id: "l4-s4-play",
@@ -486,7 +516,8 @@ export const LESSONS: Lesson[] = [
           "From the home screen tap Filament, then Unload. When it finishes and shows Finish, squeeze the extruder levers and gently pull the filament out from the bottom.",
         safety: "Only pull gently after the unload cycle finishes. Put the spool away in a dry bag.",
         diagram: "lcd-unload",
-        source: "Polaroid PlaySmart User Guide, p. 8",
+        source: "Polaroid PlaySmart User Guide, p. 8 & official Polaroid 3D unload video",
+        videoId: "playsmart-unload",
       },
       {
         id: "l4-s1-250s",
@@ -627,7 +658,8 @@ export const LESSONS: Lesson[] = [
         why: "Too close scrapes and blocks plastic. Too far lets plastic drop in round strings that do not stick. One sheet of paper is the sweet spot.",
         tip: "When all 4 corners feel the same, hold each Levelling Nut still and hand-tighten the lower Screw Nut upwards (anti-clockwise) to lock it.",
         diagram: "level-nuts",
-        source: "Polaroid PlaySmart User Guide, pp. 11–12",
+        source: "Polaroid PlaySmart User Guide, pp. 11–12 & official Polaroid 3D levelling video",
+        videoId: "playsmart-level",
       },
       {
         id: "l5-s5-play",
@@ -638,7 +670,8 @@ export const LESSONS: Lesson[] = [
         why: "Levelling makes all four corners match. Calibration sets the overall gap across the whole bed.",
         safety: "Never calibrate while the nozzle is hot. Wait for the screen to show under 50°C.",
         diagram: "calibrate-paper",
-        source: "Polaroid PlaySmart User Guide, pp. 12–13",
+        source: "Polaroid PlaySmart User Guide, pp. 12–13 & official Polaroid 3D calibration video",
+        videoId: "playsmart-calibrate",
       },
     ],
   },
@@ -669,36 +702,39 @@ export const LESSONS: Lesson[] = [
         title: "Polaroid SmartPrep is no longer downloadable",
         explanation:
           "Polaroid's 3D website closed after its operator was restructured in April 2024. polaroid3d.com now redirects to Denner UK, with no SmartPrep download.",
-        why: "We will not send you to unofficial copies. Instead: check your printer's original SD card first, then use UltiMaker Cura, which Polaroid itself documented for the PlaySmart.",
-        diagram: "sd-check",
+        why: "We will not send you to unofficial copies. Check your original SD card first: if it has a genuine ready-made sample print file, you can print it without installing any slicer.",
+        tip: "If you must slice your own model, Polaroid documented UltiMaker Cura — but read the next two screens before installing or printing anything from Cura.",
+        diagram: "sd-sample-file",
         source: "Denner Group DEBP closure letter (18 April 2024); polaroid3d.com checked 2026-12-04",
+        externalLink: { label: "Check my SD card on First Print", href: "/first-print" },
       },
       {
         id: "l6-s3-play",
         appliesTo: ["playsmart"],
-        title: "Install UltiMaker Cura 5.14.0",
+        title: "Cura 5.14.0 today vs Polaroid's Cura 4.5.0 guide",
         explanation:
-          "Download UltiMaker-Cura-5.14.0-win64-X64.exe from UltiMaker's official page or GitHub. Right-click it > Properties > Digital Signatures to check it is signed, then double-click and follow the installer.",
-        why: "Cura replaces SmartPrep: it opens your .stl model and saves the G-code file your PlaySmart reads.",
-        tip: "Click Skip when Cura offers an account — you do not need one.",
-        diagram: "official-download",
-        source: "Ultimaker/Cura GitHub release 5.14.0 (2026-11-05)",
+          "UltiMaker Cura 5.14.0 is available free from UltiMaker today. But Polaroid's 'Cura Installation Guide V1.1' was written for Cura 4.5.0 plus extra Polaroid printer and material profile files.",
+        why: "Software being available to download is NOT the same as being verified for your printer. Cura 5.14.0 menus differ from the 4.5.0 guide, and Polaroid's extra profile files are no longer hosted on an official download page.",
+        safety: "Cura 5.14.0 is NOT a verified drop-in SmartPrep replacement. If you install it, check Properties > Digital Signatures for UltiMaker and click Skip on the account screen.",
+        diagram: "cura-version-gap",
+        source: "Ultimaker/Cura release 5.14.0 (2026-11-05); Polaroid Cura Installation Guide — Windows (V1.1, for Cura 4.5.0)",
         externalLink: {
-          label: "Open Cura in Download Centre",
+          label: "See Cura compatibility in Download Centre",
           href: "/downloads#ultimaker-cura",
         },
       },
       {
         id: "l6-s4-play",
         appliesTo: ["playsmart"],
-        title: "Add a Custom FFF printer in Cura",
+        title: "Verified bed size — UNVERIFIED G-code and temperatures",
         explanation:
-          "In Cura choose Add a non-networked printer > Custom > Custom FFF Printer. Name it 'Polaroid PlaySmart'. Set X, Y and Z to 120 mm, tick Heated Bed, and under Extruder 1 set compatible material diameter to 1.75 mm.",
-        why: "Cura has no built-in Polaroid profile. These dimensions come from Polaroid's own PlaySmart Cura guide so Cura knows the exact size of your bed.",
+          "Polaroid's V1.1 guide verifies only the machine size: 120 × 120 × 120 mm, Heated Bed ticked, 0.4 mm nozzle and 1.75 mm filament (in Cura: Add a non-networked printer > Custom > Custom FFF Printer).",
+        why: "Those dimensions stop Cura placing models outside your bed. They do NOT prove that Cura's generic Custom FFF start/end G-code (homing and priming moves) or temperatures are safe for the PlaySmart.",
         safety:
-          "Do NOT copy random start G-code or temperature profiles from forums. Polaroid's separate PLA/PETG/P-Wood profile files are no longer hosted officially — request them from Denner UK or use your original SmartPrep/SD card first.",
+          "Do NOT print a Cura-sliced file until PlaySmart start/end G-code and material temperatures are verified from original Polaroid profiles/media or Denner UK. Never copy temperatures or start G-code from forum guesses.",
         diagram: "cura-custom",
-        source: "Polaroid 'Cura Installation Guide — Windows (V1.1)' (120 × 120 × 120 mm, heated bed, 1.75 mm)",
+        source: "Polaroid 'Cura Installation Guide — Windows (V1.1)'; PlaySmart User Guide p. 21",
+        externalLink: { label: "Open First Print verification gates", href: "/first-print" },
       },
       {
         id: "l6-s2-250s",
@@ -906,12 +942,14 @@ export const LESSONS: Lesson[] = [
       {
         id: "l9-s2-play",
         appliesTo: ["playsmart"],
-        title: "Add your STL and place it on the bed",
+        title: "Add your STL and place it flat on the bed",
         explanation:
-          "Open Polaroid SmartPrep (if you have it from your original media) or Cura. Click Add model (or the folder icon) and pick your .stl file. In SmartPrep click Place on desktop so the bottom touches the bed with no gap.",
-        why: "Even a 1 mm gap under your model means the printer tries to print the first layer in thin air.",
+          "Open Polaroid SmartPrep (from your original media) — or Cura ONLY if you have already passed the First Print G-code and temperature checks. Open your .stl file and drop/place it so the bottom sits flat on the bed.",
+        why: "Even a 1 mm gap under your model means the printer tries to print the first layer in thin air. And an unverified Cura profile can send wrong homing moves to the PlaySmart.",
+        safety: "Haven't checked Cura's start/end G-code yet? Stop and use an original SD-card sample file first — see First Print.",
         diagram: "place-on-bed",
-        source: "Polaroid PlaySmart User Guide, pp. 13–14",
+        source: "Polaroid PlaySmart User Guide, pp. 13–14; My 3D Prints Cura compatibility review",
+        externalLink: { label: "Check First Print gates", href: "/first-print" },
       },
       {
         id: "l9-s2-250s",
@@ -938,13 +976,15 @@ export const LESSONS: Lesson[] = [
       {
         id: "l9-s4-play",
         appliesTo: ["playsmart"],
-        title: "Temperatures: never guess",
+        title: "Temperatures: NO VERIFIED NUMBERS in Cura 5.14.0",
         explanation:
-          "In SmartPrep, choosing Polaroid PLA sets the nozzle and heated bed temperatures automatically. If using Cura without Polaroid's official material profiles, temperature settings are NO VERIFIED INFORMATION from Polaroid — check your filament spool label and start at the middle of its printed PLA range only if you have verified start G-code.",
-        why: "Too cold and plastic will not flow (clicking motor, gaps). Too hot and it oozes into strings or clogs.",
+          "SmartPrep sets official Polaroid PLA temperatures automatically. In Cura 5.14.0 without Polaroid's missing material profiles, PlaySmart nozzle and bed temperatures are NO VERIFIED INFORMATION — we will not invent them.",
+        why: "Too cold and plastic will not flow (clicking feeder, gaps). Too hot and it strings, clogs, and — as HSE RR1146 measured — emits more ultrafine particles as nozzle temperature rises.",
+        safety: "Never copy temperatures from forums. Request the official Polaroid PLA/PETG/P-Wood profiles from Denner UK or your original media; once verified, HSE advises the lowest temperature in the filament maker's recommended range.",
         tip: "On the PlaySmart LCD during a print, wait until the first few layers finish before changing temperatures manually — early changes get overwritten by the file (manual p. 27).",
         diagram: "spool-label-temp",
-        source: "Polaroid PlaySmart User Guide, pp. 25, 27",
+        source: "Polaroid PlaySmart User Guide, pp. 25, 27; HSE RR1146 (2019)",
+        extraSources: [EMISSIONS_SOURCES.hseRR1146],
       },
       {
         id: "l9-s4-250s",
@@ -994,7 +1034,8 @@ export const LESSONS: Lesson[] = [
           "Plastic cannot be printed onto empty air. Any part sticking out more than about 30–45° from vertical needs temporary scaffolding called supports. Tick Enable Supports only when your shape overhangs.",
         why: "Supports hold up arms, arches and overhangs while printing, then snap off afterwards. Turning them on when not needed wastes plastic and leaves rough marks.",
         diagram: "supports",
-        source: "Polaroid PlaySmart User Guide p. 16 (>30° default); ModelSmart 250S Auto Support",
+        source: "Polaroid PlaySmart User Guide p. 16 (>30° default); ModelSmart 250S Auto Support; Polaroid 3D supports video (PlaySmart)",
+        videoId: "playsmart-supports",
       },
       {
         id: "l9-s8",
@@ -1005,18 +1046,20 @@ export const LESSONS: Lesson[] = [
         why: "Warm plastic shrinks slightly as it cools. A brim spreads the grip on the bed so corners do not lift (warp). You peel it off at the end.",
         tip: "PlaySmart: a brim needs 5 mm around every side inside the 120 × 120 mm limit (so max object width with brim is 110 mm).",
         diagram: "brim",
-        source: "Polaroid PlaySmart User Guide, p. 25",
+        source: "Polaroid PlaySmart User Guide, p. 25 & official Polaroid 3D brim video (PlaySmart)",
+        videoId: "playsmart-brim",
       },
       {
         id: "l9-s9-play",
         appliesTo: ["playsmart"],
-        title: "Save your G-code file",
+        title: "Save your G-code file (only once verified)",
         explanation:
-          "In SmartPrep click Print at the top, check PLA and Normal quality, then click Print again. Choose your SD card or USB stick (or save on your PC and copy it across). In Cura click Slice, check the preview, then Save to Disk.",
-        why: "Saving the sliced G-code onto the SD card or USB stick is how the instructions get from your computer into the PlaySmart. The printer cannot read the original STL.",
+          "In SmartPrep click Print, check PLA and Normal quality, then save to your SD card or USB stick. In Cura you can click Slice to preview time and grams — only click Save to Disk for printing once start/end G-code and temperatures are verified.",
+        why: "The PlaySmart cannot read an STL; it follows the saved G-code line by line. Unverified start G-code from a generic printer could move the head or bed incorrectly.",
+        safety: "Do NOT put an unverified Cura Custom FFF file on your printer. Complete the First Print verification gates first.",
         tip: "Write down the estimated grams and hours in your project notes here so you can check your spool has enough filament.",
         diagram: "save-gcode",
-        source: "Polaroid PlaySmart User Guide, pp. 9, 13",
+        source: "Polaroid PlaySmart User Guide, pp. 9, 13; My 3D Prints Cura compatibility review",
       },
       {
         id: "l9-s9-250s",
@@ -1044,9 +1087,9 @@ export const LESSONS: Lesson[] = [
         appliesTo: "all",
         title: "Do a 20-second pre-flight check",
         explanation:
-          "Before starting: filament loaded and flowing, glass bed clean and seated flat, nothing loose inside the printer, and the room free of draughts.",
+          "Before starting: filament loaded and flowing, glass bed clean and seated flat, nothing loose inside, room ventilated with fresh air (no cold draught on the bed), and your chair away from the printer.",
         diagram: "safe-table",
-        source: "Polaroid User Guides — Cleaning & Maintenance",
+        source: "Polaroid User Guides — Cleaning & Maintenance; NIOSH 2024-103",
       },
       {
         id: "l10-s2-play",
@@ -1065,7 +1108,8 @@ export const LESSONS: Lesson[] = [
           "On the LCD tap New Print at the top left. Tap SD card or USB, tap your file name, then tap Confirm.",
         why: "The bed will rise up and the print head will move to the front-left home corner. Then the nozzle and bed heat up — this can take a few minutes.",
         diagram: "lcd-welcome",
-        source: "Polaroid PlaySmart User Guide, p. 9",
+        source: "Polaroid PlaySmart User Guide, p. 9 & official Polaroid 3D print video",
+        videoId: "playsmart-print",
       },
       {
         id: "l10-s2-250s",
@@ -1099,13 +1143,15 @@ export const LESSONS: Lesson[] = [
       {
         id: "l10-s5",
         appliesTo: "all",
-        title: "Monitor without touching",
+        title: "Step back and check from a distance",
         explanation:
-          "Check on the printer regularly through the window or screen progress bar. Keep hands, hair, clothing and pets away from the moving parts.",
+          "Once the first layer is stuck down, step away from the printer instead of sitting beside it. Pop back regularly to check progress on the screen or through the window.",
+        why: "HSE RR1146 and NIOSH 2024-103 recommend ventilation and limiting time spent close to a running printer because even PLA releases invisible ultrafine particles and VOCs.",
         safety:
-          "Never turn the power off mid-print, and never leave a printer completely unattended for long periods.",
-        diagram: "monitor-print",
-        source: "Polaroid User Guides — Safety Instructions (p. 4)",
+          "Keep fresh air moving, keep hands, hair, children and pets away from moving parts, and never turn the power off mid-print or leave the printer completely unattended (for example overnight or out of the house).",
+        diagram: "airflow-distance",
+        source: "Polaroid User Guides — Safety Instructions (p. 4); HSE RR1146 (2019); NIOSH 2024-103",
+        extraSources: [EMISSIONS_SOURCES.hseRR1146, EMISSIONS_SOURCES.nioshSummary],
       },
       {
         id: "l10-s6",
@@ -1157,7 +1203,8 @@ export const LESSONS: Lesson[] = [
           "Once cool, gently lift the object with your fingers — it should pop free with light pressure. Peel away the thin brim around the base and snap off any supports by hand.",
         tip: "If it is still stuck after cooling, check the bed is cool again and gently flex/twist the object rather than hitting it with a sharp tool.",
         diagram: "lift-print",
-        source: "Polaroid PlaySmart User Guide, p. 25",
+        source: "Polaroid PlaySmart User Guide, p. 25 & official Polaroid 3D removal video",
+        videoId: "playsmart-remove-model",
       },
       {
         id: "l11-s1-250s",
@@ -1242,7 +1289,8 @@ export const LESSONS: Lesson[] = [
         why: "Sometimes the filament catches before entering the hot end. Gentle hand pressure helps it pass into the melt zone.",
         safety: "Keep fingers away from the hot nozzle underneath. Push the tube firmly back in before your next print.",
         diagram: "trouble-extrude",
-        source: "Polaroid PlaySmart User Guide, p. 24",
+        source: "Polaroid PlaySmart User Guide, p. 24 & official Polaroid 3D unblock-nozzle video",
+        videoId: "playsmart-nozzle-unblock",
       },
       {
         id: "l12-s3-play",
@@ -1254,6 +1302,18 @@ export const LESSONS: Lesson[] = [
         tip: "Still stuck after that? Stop rather than forcing it. Replace the nozzle via Settings > Replace Nozzle (below 50°C, Allen key supplied) if the nozzle itself is blocked.",
         diagram: "trouble-unload",
         source: "Polaroid PlaySmart User Guide, pp. 13, 24",
+      },
+      {
+        id: "l12-s3b-play",
+        appliesTo: ["playsmart"],
+        title: "Replace the nozzle only when cool (below 50°C)",
+        explanation:
+          "If gentle Load/Unload cycles do not clear the blockage, wait until the screen shows under 50°C. Go to Settings > Replace Nozzle and use the supplied Allen key as Polaroid shows in its official video.",
+        why: "A worn or baked-blocked nozzle cannot push plastic cleanly. A fresh genuine-size 0.4 mm nozzle restores flow.",
+        safety: "Never loosen a nozzle above 50°C. After fitting a nozzle, always re-run Bed Levelling and Print Bed Calibration before printing.",
+        diagram: "nozzle-care",
+        source: "Polaroid PlaySmart User Guide, p. 13 & official Polaroid 3D replace-nozzle video",
+        videoId: "playsmart-nozzle-replace",
       },
       {
         id: "l12-s2-250s",

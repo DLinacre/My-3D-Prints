@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "check:allowlist": "node scripts/check-allowlist.mjs",
+    "verify:installers": "node scripts/verify-installers.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -27,7 +27,7 @@ export const DIAGRAM_META: Record<DiagramKind, DiagramMeta> = {
   },
   "filament-path": {
     caption: "The journey of filament from spool to nozzle.",
-    legend: ["1.75 mm filament unwinds from spool", "Motor gears grip and push it down", "Heater melts plastic (~200°C)", "0.4 mm nozzle opening — NEVER touch when hot"],
+    legend: ["1.75 mm filament unwinds from spool", "Motor gears grip and push it down", "Heater melts plastic (burns skin)", "0.4 mm nozzle opening — NEVER touch when hot"],
   },
   "safe-table": {
     caption: "Where to place your printer safely.",
@@ -222,8 +222,8 @@ export const DIAGRAM_META: Record<DiagramKind, DiagramMeta> = {
     legend: ["GOOD: slightly flattened, touching lines", "TOO HIGH: round loose strings, gaps", "TOO LOW: scraped thin film or nothing comes out"],
   },
   "monitor-print": {
-    caption: "Check progress regularly from outside — hands out of moving parts.",
-    legend: ["Progress bar / percentage on LCD", "Watch through the window/door", "Keep fingers, hair and pets away"],
+    caption: "Check progress regularly from a distance — hands out of moving parts.",
+    legend: ["Progress bar / percentage on LCD", "Step back between checks — ventilate the room", "Keep fingers, hair, children and pets away"],
   },
   "pause-print": {
     caption: "Pause/Cancel takes a few seconds to finish queued moves — then stays hot.",
@@ -296,6 +296,34 @@ export const DIAGRAM_META: Record<DiagramKind, DiagramMeta> = {
   "cable-organiser-shape": {
     caption: "Cable organiser: solid 6 mm base with five 6 mm open-top slots.",
     legend: ["80 × 24 mm block, 14 mm tall", "Five 6 mm slots hold cable bodies", "Prints flat with NO supports"],
+  },
+  "parcel-waiting": {
+    caption: "Expected printer — NOT confirmed until you check the real machine's label and features.",
+    legend: ["Box on the way (or collection day booked)", "EXPECTED — loading & printing lessons stay locked", "On arrival: unplug, check PL-1001-00 base label + front screen + right scale"],
+  },
+  "spool-look": {
+    caption: "What a 1.75 mm PLA filament spool looks like (250S uses a chipped 750 g cartridge instead).",
+    legend: ["Round reel of thin 1.75 mm plastic thread", "Label says PLA + 1.75 mm + maker's temp range", "Loose end tucked in so it cannot tangle", "Keep spare spools sealed and dry"],
+  },
+  "pc-prep": {
+    caption: "Get your Windows PC ready while you wait — no printer needed.",
+    legend: ["Settings > System > About: check x64 vs ARM", "Keep at least 5 GB free disk space", "Built-in SD reader or a simple USB SD reader", "Create a 'My 3D Prints' folder in Documents"],
+  },
+  "dont-buy-yet": {
+    caption: "Save your money: what NOT to buy or install before your printer arrives.",
+    legend: ["NO extra filament, nozzles or enclosures yet", "NO 'SmartPrep' from mirror/download sites", "NO 2.85 mm filament, ABS or TPU", "NO forum start G-code or temperature guesses"],
+  },
+  "airflow-distance": {
+    caption: "Even PLA releases invisible particles and vapours — ventilate and keep your distance (HSE RR1146 / NIOSH 2024-103).",
+    legend: ["Fresh-air ventilation in the room", "Watch the first layer go down", "Step back — don't sit beside it all print", "Keep children, pets & asthma sufferers away"],
+  },
+  "cura-version-gap": {
+    caption: "Available download ≠ verified printer setup: Polaroid's V1.1 guide targeted Cura 4.5.0.",
+    legend: ["Today: Cura 5.14.0 from UltiMaker (verified download)", "Polaroid V1.1 guide: written for Cura 4.5.0", "Missing: official Polaroid printer & material profiles", "UNVERIFIED: Custom FFF start/end G-code & temps"],
+  },
+  "sd-sample-file": {
+    caption: "Look for a ready-to-print file (.gcode) on the original SD card — not an .stl design.",
+    legend: ["Copy the whole card to your PC first", "Ready-to-print: .gcode (PlaySmart) — needs no slicer", "Design only: .stl — still needs a verified slicer profile", "Never format the original card"],
   },
 };
 
@@ -581,7 +609,7 @@ function renderScene(kind: DiagramKind): React.ReactNode {
           <Marker x={356} y={190} n={3} tone={C.rose} />
           <Marker x={345} y={232} n={4} tone={C.amber} />
           <rect x={420} y={120} width={190} height={110} rx={12} fill={C.rose} fillOpacity={0.1} stroke={C.rose} strokeWidth={2} />
-          <SvgText x={515} y={160} size={16} tone={C.rose}>HOT: ~200°C</SvgText>
+          <SvgText x={515} y={160} size={16} tone={C.rose}>HOT: burns skin</SvgText>
           <SvgText x={515} y={188} size={13} tone={C.text}>Never touch the nozzle</SvgText>
           <SvgText x={515} y={210} size={12} tone={C.muted}>0.4 mm opening</SvgText>
         </>
@@ -859,7 +887,7 @@ function renderScene(kind: DiagramKind): React.ReactNode {
               isPause
                 ? ["Pause", "Cancel", "42% complete"]
                 : kind === "monitor-print"
-                  ? ["New Print", "Progress: 65%", "Nozzle 205°C"]
+                  ? ["New Print", "Progress: 65%", "Nozzle: HOT"]
                   : ["English", "Start / Next", "Skip Wi-Fi"]
             }
             highlight={isPause ? 0 : 1}
@@ -1460,10 +1488,10 @@ function renderScene(kind: DiagramKind): React.ReactNode {
           <SvgText x={470} y={145} size={14} tone={C.muted}>Slicer material</SvgText>
           <rect x={395} y={165} width={150} height={40} rx={8} fill={C.accent} />
           <SvgText x={470} y={192} size={16} tone={C.bg}>PLA ✓</SvgText>
-          <SvgText x={470} y={238} size={12} tone={C.amber}>Match your spool!</SvgText>
+          <SvgText x={462} y={236} size={12} tone={C.amber} bold={false}>Match your spool!</SvgText>
           <Marker x={170} y={80} n={1} />
           <Marker x={470} y={95} n={2} />
-          <Marker x={555} y={245} n={3} tone={C.amber} />
+          <Marker x={558} y={256} n={3} tone={C.amber} />
         </>
       );
     case "save-gcode":
@@ -1648,6 +1676,214 @@ function renderScene(kind: DiagramKind): React.ReactNode {
         </>
       );
     }
+    case "parcel-waiting":
+      return (
+        <>
+          {/* Delivery parcel */}
+          <path d="M80 130 L175 90 L270 130 L175 170 Z" fill={C.amber} fillOpacity={0.25} stroke={C.amber} strokeWidth={3} />
+          <path d="M80 130 L80 240 L175 285 L175 170 Z" fill={C.elevated} stroke={C.amber} strokeWidth={3} />
+          <path d="M270 130 L270 240 L175 285 L175 170 Z" fill={C.surface} stroke={C.amber} strokeWidth={3} />
+          <rect x={105} y={192} width={48} height={34} rx={4} fill={C.bg} stroke={C.border} strokeWidth={2} />
+          <SvgText x={129} y={214} size={11} tone={C.muted}>LABEL?</SvgText>
+          <Marker x={75} y={110} n={1} tone={C.amber} />
+
+          <Arrow d="M290 190 L365 190" tone={C.muted} />
+
+          {/* Locked badge in middle */}
+          <rect x={315} y={112} width={125} height={44} rx={22} fill={C.amber} fillOpacity={0.15} stroke={C.amber} strokeWidth={2.5} />
+          <SvgText x={377} y={140} size={13} tone={C.amber}>EXPECTED</SvgText>
+          <Marker x={395} y={235} n={2} tone={C.rose} />
+          <rect x={360} y={260} width={18} height={16} rx={3} fill={C.rose} />
+          <path d="M363 260 v-6 a6 6 0 0 1 12 0 v6" fill="none" stroke={C.rose} strokeWidth={3} />
+          <SvgText x={388} y={274} size={12} tone={C.rose} anchor="start">Locked</SvgText>
+
+          {/* Checklist on arrival */}
+          <rect x={460} y={80} width={150} height={210} rx={14} fill={C.elevated} stroke={C.accent} strokeWidth={2.5} />
+          <SvgText x={535} y={110} size={13} tone={C.accent}>WHEN IT ARRIVES</SvgText>
+          {["Unplug first", "Base label", "Front screen", "Right scale"].map((t, i) => (
+            <g key={t}>
+              <rect x={475} y={130 + i * 34} width={16} height={16} rx={3} fill={C.bg} stroke={C.success} strokeWidth={2} />
+              <SvgText x={500} y={143 + i * 34} size={12} tone={C.text} anchor="start">{t}</SvgText>
+            </g>
+          ))}
+          <Marker x={595} y={80} n={3} tone={C.success} />
+          <SvgText x={320} y={345} size={14} tone={C.muted}>Expected ≠ confirmed — prepare your space and PC while you wait</SvgText>
+        </>
+      );
+
+    case "spool-look":
+      return (
+        <>
+          <Spool cx={170} cy={175} r={96} filament={C.accent} />
+          <path d="M245 220 C320 250 340 190 400 200" fill="none" stroke={C.accent} strokeWidth={4} className="flow-line" />
+          <Marker x={90} y={95} n={1} />
+          {/* Spool label card */}
+          <rect x={390} y={75} width={200} height={130} rx={12} fill={C.elevated} stroke={C.success} strokeWidth={2.5} />
+          <SvgText x={490} y={110} size={20} tone={C.success}>PLA · 1.75 mm</SvgText>
+          <SvgText x={490} y={140} size={13} tone={C.text} bold={false}>Maker&apos;s temp range</SvgText>
+          <SvgText x={490} y={164} size={13} tone={C.text} bold={false}>Net weight (e.g. 1 kg)</SvgText>
+          <SvgText x={490} y={186} size={12} tone={C.muted} bold={false}>Read label before buying</SvgText>
+          <Marker x={575} y={75} n={2} tone={C.success} />
+          {/* Tucked end + dry bag */}
+          <rect x={395} y={235} width={190} height={68} rx={10} fill={C.sky} fillOpacity={0.12} stroke={C.sky} strokeWidth={2} />
+          <SvgText x={490} y={263} size={13} tone={C.sky}>Tuck loose end in</SvgText>
+          <SvgText x={490} y={286} size={12} tone={C.muted} bold={false}>Store sealed &amp; dry</SvgText>
+          <Marker x={380} y={200} n={3} tone={C.amber} />
+          <Marker x={575} y={235} n={4} tone={C.sky} />
+          <SvgText x={320} y={348} size={12} tone={C.muted} bold={false}>PlaySmart: open 1.75 mm spool · 250S: chipped 750 g cartridge ONLY</SvgText>
+        </>
+      );
+
+    case "pc-prep":
+      return (
+        <>
+          {/* Laptop */}
+          <rect x={70} y={65} width={260} height={175} rx={12} fill={C.elevated} stroke={C.border} strokeWidth={3} />
+          <rect x={86} y={82} width={228} height={142} rx={6} fill={C.bg} />
+          <path d="M45 240 L355 240 L375 265 L25 265 Z" fill={C.surface} stroke={C.border} strokeWidth={3} />
+          <SvgText x={200} y={112} size={13} tone={C.accent}>Settings &gt; System &gt; About</SvgText>
+          <rect x={105} y={128} width={190} height={34} rx={6} fill={C.accent} fillOpacity={0.15} stroke={C.accent} strokeWidth={1.5} />
+          <SvgText x={200} y={150} size={13} tone={C.text}>System type: x64-based</SvgText>
+          <SvgText x={200} y={188} size={12} tone={C.success}>Free disk space: 5 GB+ ✓</SvgText>
+          <Marker x={55} y={65} n={1} />
+          <Marker x={320} y={210} n={2} tone={C.success} />
+          {/* SD card + USB reader */}
+          <path d="M415 95 h54 l16 16 v84 h-70 z" fill={C.sky} stroke={C.bg} strokeWidth={2.5} />
+          <SvgText x={450} y={150} size={14} tone={C.bg}>SD</SvgText>
+          <rect x={505} y={110} width={72} height={98} rx={10} fill={C.elevated} stroke={C.border} strokeWidth={2.5} />
+          <rect x={527} y={95} width={28} height={20} rx={2} fill={C.muted} />
+          <rect x={525} y={128} width={32} height={8} rx={2} fill={C.bg} />
+          <SvgText x={541} y={180} size={10} tone={C.text} bold={false}>USB reader</SvgText>
+          <Marker x={580} y={110} n={3} tone={C.sky} />
+          {/* Documents folder */}
+          <path d="M405 245 h60 l12 12 h110 a8 8 0 0 1 8 8 v55 a8 8 0 0 1 -8 8 h-182 a8 8 0 0 1 -8 -8 v-67 a8 8 0 0 1 8 -8 z" fill={C.amber} fillOpacity={0.25} stroke={C.amber} strokeWidth={2.5} />
+          <SvgText x={496} y={297} size={12} tone={C.amber}>My 3D Prints</SvgText>
+          <Marker x={595} y={250} n={4} tone={C.amber} />
+        </>
+      );
+
+    case "dont-buy-yet":
+      return (
+        <>
+          {[
+            { x: 120, title: "Extra spools", sub: "& nozzles yet", icon: "spool" },
+            { x: 320, title: "Mirror sites", sub: "'SmartPrep.exe'", icon: "web" },
+            { x: 520, title: "Wrong plastic", sub: "2.85 mm / ABS", icon: "fil" },
+          ].map((card, idx) => (
+            <g key={card.title}>
+              <rect x={card.x - 86} y={85} width={172} height={175} rx={14} fill={C.elevated} stroke={C.rose} strokeWidth={2} />
+              <circle cx={card.x} cy={145} r={34} fill={C.rose} fillOpacity={0.12} stroke={C.rose} strokeWidth={3} />
+              <path d={`M${card.x - 22} 123 L${card.x + 22} 167`} stroke={C.rose} strokeWidth={4} strokeLinecap="round" />
+              <SvgText x={card.x} y={212} size={14} tone={C.text}>{card.title}</SvgText>
+              <SvgText x={card.x} y={235} size={12} tone={C.muted}>{card.sub}</SvgText>
+              <Marker x={card.x - 72} y={90} n={idx + 1} tone={C.rose} />
+            </g>
+          ))}
+          <rect x={95} y={292} width={450} height={44} rx={22} fill={C.amber} fillOpacity={0.14} stroke={C.amber} strokeWidth={2} />
+          <SvgText x={315} y={319} size={13} tone={C.amber}>Never copy forum G-code or temperatures</SvgText>
+          <Marker x={545} y={314} n={4} tone={C.amber} />
+        </>
+      );
+
+    case "airflow-distance":
+      return (
+        <>
+          {/* Window with fresh air on left */}
+          <rect x={45} y={70} width={110} height={130} rx={8} fill={C.sky} fillOpacity={0.12} stroke={C.sky} strokeWidth={3} />
+          <line x1={100} y1={70} x2={100} y2={200} stroke={C.sky} strokeWidth={3} />
+          <line x1={45} y1={135} x2={155} y2={135} stroke={C.sky} strokeWidth={3} />
+          <Arrow d="M100 215 L100 245" tone={C.sky} />
+          <SvgText x={100} y={268} size={12} tone={C.sky}>Fresh air</SvgText>
+          <Marker x={45} y={70} n={1} tone={C.sky} />
+
+          {/* Printer on table in middle-left */}
+          <PlaySmartBody x={210} y={75} scale={0.68} />
+          <line x1={190} y1={252} x2={375} y2={252} stroke={C.border} strokeWidth={6} />
+          {/* Invisible particles / VOCs dots rising */}
+          {[0, 1, 2, 3, 4].map((i) => (
+            <circle key={i} cx={265 + i * 9} cy={70 - (i % 3) * 12} r={3.5} fill={C.amber} opacity={0.75} />
+          ))}
+          <SvgText x={282} y={40} size={12} tone={C.amber}>UFPs + VOCs</SvgText>
+          <Marker x={360} y={90} n={2} tone={C.amber} />
+
+          {/* Distance arrow */}
+          <path d="M385 200 L470 200" stroke={C.success} strokeWidth={3} strokeDasharray="6 5" />
+          <SvgText x={428} y={188} size={11} tone={C.success}>Step back</SvgText>
+          <Marker x={428} y={220} n={3} tone={C.success} />
+
+          {/* Person sitting back at desk */}
+          <circle cx={535} cy={130} r={18} fill={C.accent} opacity={0.85} />
+          <path d="M535 150 L535 210 L575 210 L575 245 M535 175 L560 195" fill="none" stroke={C.accent} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M512 165 L512 245 L565 245" fill="none" stroke={C.muted} strokeWidth={4} strokeLinecap="round" />
+          <SvgText x={540} y={282} size={12} tone={C.text}>Check first layer,</SvgText>
+          <SvgText x={540} y={300} size={12} tone={C.text}>then sit back</SvgText>
+          <Marker x={600} y={120} n={4} tone={C.rose} />
+          <SvgText x={320} y={345} size={13} tone={C.muted}>Keep children, pets &amp; anyone with asthma away while printing</SvgText>
+        </>
+      );
+
+    case "cura-version-gap":
+      return (
+        <>
+          {/* Left: Polaroid historical guide */}
+          <rect x={45} y={70} width={255} height={235} rx={14} fill={C.elevated} stroke={C.amber} strokeWidth={2.5} />
+          <SvgText x={172} y={102} size={14} tone={C.amber}>POLAROID V1.1 GUIDE</SvgText>
+          <SvgText x={172} y={138} size={22} tone={C.text}>Cura 4.5.0</SvgText>
+          <SvgText x={172} y={168} size={12} tone={C.muted}>+ Polaroid printer profile</SvgText>
+          <SvgText x={172} y={190} size={12} tone={C.muted}>+ Polaroid PLA/PETG/P-Wood</SvgText>
+          <rect x={70} y={218} width={205} height={56} rx={8} fill={C.rose} fillOpacity={0.12} stroke={C.rose} strokeWidth={1.5} />
+          <SvgText x={172} y={241} size={12} tone={C.rose}>Extra Polaroid profiles:</SvgText>
+          <SvgText x={172} y={261} size={12} tone={C.rose}>no official download now</SvgText>
+          <Marker x={45} y={70} n={2} tone={C.amber} />
+          <Marker x={290} y={305} n={3} tone={C.rose} />
+
+          {/* Not-equal sign */}
+          <SvgText x={320} y={196} size={34} tone={C.rose}>≠</SvgText>
+
+          {/* Right: Cura 5.14.0 today */}
+          <rect x={340} y={70} width={255} height={235} rx={14} fill={C.elevated} stroke={C.accent} strokeWidth={2.5} />
+          <SvgText x={467} y={102} size={14} tone={C.accent}>AVAILABLE TODAY</SvgText>
+          <SvgText x={467} y={138} size={22} tone={C.text}>Cura 5.14.0</SvgText>
+          <SvgText x={467} y={168} size={12} tone={C.success}>Official UltiMaker download ✓</SvgText>
+          <SvgText x={467} y={190} size={12} tone={C.muted}>NO Polaroid files built in</SvgText>
+          <rect x={362} y={218} width={210} height={56} rx={8} fill={C.amber} fillOpacity={0.12} stroke={C.amber} strokeWidth={1.5} />
+          <SvgText x={467} y={241} size={12} tone={C.amber}>Custom FFF start/end G-code</SvgText>
+          <SvgText x={467} y={261} size={12} tone={C.amber}>&amp; temps: UNVERIFIED</SvgText>
+          <Marker x={580} y={70} n={1} tone={C.accent} />
+          <Marker x={590} y={305} n={4} tone={C.amber} />
+          <SvgText x={320} y={350} size={13} tone={C.muted}>Verify PlaySmart G-code &amp; temperatures before printing a Cura file</SvgText>
+        </>
+      );
+
+    case "sd-sample-file":
+      return (
+        <>
+          {/* SD card */}
+          <path d="M55 95 h86 l22 22 v150 h-108 z" fill={C.sky} stroke={C.bg} strokeWidth={3} />
+          <rect x={72} y={125} width={74} height={42} rx={4} fill={C.surface} />
+          <SvgText x={109} y={152} size={15} tone={C.text}>Original SD</SvgText>
+          <SvgText x={109} y={225} size={11} tone={C.bg}>Copy to PC first!</SvgText>
+          <Marker x={50} y={95} n={1} tone={C.sky} />
+          <Marker x={168} y={265} n={4} tone={C.rose} />
+
+          {/* File Explorer window */}
+          <rect x={205} y={65} width={385} height={250} rx={12} fill={C.elevated} stroke={C.border} strokeWidth={2.5} />
+          <rect x={205} y={65} width={385} height={32} rx={12} fill={C.surface} />
+          <SvgText x={225} y={86} size={12} tone={C.muted} anchor="start">SD Card (E:) — copied backup on PC ✓</SvgText>
+          {/* Ready-to-print gcode row */}
+          <rect x={220} y={112} width={355} height={76} rx={8} fill={C.success} fillOpacity={0.12} stroke={C.success} strokeWidth={2} />
+          <SvgText x={236} y={140} size={14} tone={C.success} anchor="start">sample.gcode</SvgText>
+          <SvgText x={236} y={168} size={12} tone={C.text} anchor="start" bold={false}>Ready to print — no slicer needed!</SvgText>
+          <Marker x={575} y={130} n={2} tone={C.success} />
+          {/* STL design row */}
+          <rect x={220} y={205} width={355} height={86} rx={8} fill={C.amber} fillOpacity={0.1} stroke={C.amber} strokeWidth={2} />
+          <SvgText x={236} y={233} size={14} tone={C.amber} anchor="start">model.stl</SvgText>
+          <SvgText x={236} y={258} size={12} tone={C.text} anchor="start" bold={false}>Printer CANNOT read .stl designs.</SvgText>
+          <SvgText x={236} y={279} size={12} tone={C.muted} anchor="start" bold={false}>Needs verified profile &amp; G-code first.</SvgText>
+          <Marker x={575} y={220} n={3} tone={C.amber} />
+          <SvgText x={320} y={348} size={12} tone={C.muted} bold={false}>Some cards have no sample file — check before assuming</SvgText>
+        </>
+      );
     default:
       return <SvgText x={320} y={190} size={16} tone={C.muted}>Diagram</SvgText>;
   }

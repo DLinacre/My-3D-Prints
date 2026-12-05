@@ -43,7 +43,11 @@ export interface PrinterProfile {
   transferMethods: string[];
   officialSlicerName: string;
   officialSlicerStatus: "publisher-unavailable" | "unverified";
-  verifiedAlternativeSlicer: string | null;
+  /** Honest note on alternative slicers — never implies unverified G-code/profiles are safe. */
+  alternativeSlicerNote: string;
+  hasVerifiedDropInSlicer: boolean;
+  boxContents: string[];
+  boxContentsSource: string | null;
   serialLocation: string;
   manual: {
     title: string;
@@ -118,8 +122,21 @@ export const PRINTERS: Record<PrinterId, PrinterProfile> = {
     ],
     officialSlicerName: "Polaroid SmartPrep",
     officialSlicerStatus: "publisher-unavailable",
-    verifiedAlternativeSlicer:
-      "UltiMaker Cura — Polaroid published a 'Cura Installation Guide for Windows (V1.1)' with PlaySmart machine settings (120 × 120 × 120 mm, heated bed, 1.75 mm filament). Cura has no built-in Polaroid profile, and Polaroid's separate material profile files are no longer hosted on an official page.",
+    hasVerifiedDropInSlicer: false,
+    alternativeSlicerNote:
+      "Polaroid's 'Cura Installation Guide — Windows (V1.1)' targeted Cura 4.5.0 plus separate Polaroid printer and material profile files. UltiMaker Cura 5.14.0 is available today, but has NO built-in PlaySmart profile, those Polaroid profile files are no longer hosted officially, and its Custom FFF start/end G-code and PlaySmart temperatures are NOT verified. Verify G-code and temperatures from original Polaroid media or Denner UK before printing a Cura-sliced file.",
+    boxContents: [
+      "Polaroid PlaySmart printer (about 5 kg)",
+      "1 kg Polaroid Universal PLA spool (1.75 mm)",
+      "Polaroid Precise Filament Holder & Scale",
+      "Clear PTFE filament guide tube",
+      "Removable heated glass print bed",
+      "Power cable",
+      "SD card",
+      "3 spare nozzles and small tools (Allen key)",
+      "Quick Start Guide and User Guide",
+    ],
+    boxContentsSource: "Polaroid PlaySmart User Guide, pp. 5–6",
     serialLocation: "On a label on the underside (base) of the printer.",
     manual: {
       title: "Polaroid PlaySmart User Guide (Environmental Business Products Ltd, ©2019)",
@@ -186,7 +203,21 @@ export const PRINTERS: Record<PrinterId, PrinterProfile> = {
     ],
     officialSlicerName: "Polaroid Prep",
     officialSlicerStatus: "publisher-unavailable",
-    verifiedAlternativeSlicer: null,
+    hasVerifiedDropInSlicer: false,
+    alternativeSlicerNote:
+      "NO VERIFIED ALTERNATIVE SLICER. Cura and PrusaSlicer output standard G-code and cannot make Polaroid Prep print files or read the smart cartridge chip. Use your original Polaroid Prep installer or request it from Denner UK.",
+    boxContents: [
+      "Polaroid ModelSmart 250S printer (TWO adults to lift)",
+      "Removable glass print bed",
+      "Pack of clear double-sided Z-Axis sheets",
+      "1 × Polaroid 750 g chipped PLA cartridge",
+      "Left-side smart cartridge holder with cable and 4 screws",
+      "24 V power adapter and power cable",
+      "3 m USB cable and clear filament tube",
+      "512 MB SD card",
+      "Quick Start Guide and User Guide",
+    ],
+    boxContentsSource: "Polaroid ModelSmart 250S User Guide, pp. 4–6",
     serialLocation: "Rear rating label, outer box, or LCD > Information.",
     manual: {
       title: "Polaroid ModelSmart 250S User Guide (Environmental Business Products Ltd, 2016)",
@@ -225,7 +256,10 @@ export const PRINTERS: Record<PrinterId, PrinterProfile> = {
     transferMethods: [],
     officialSlicerName: "NO VERIFIED INFORMATION",
     officialSlicerStatus: "unverified",
-    verifiedAlternativeSlicer: null,
+    hasVerifiedDropInSlicer: false,
+    alternativeSlicerNote: "NO VERIFIED INFORMATION — check the printed manual for your exact model.",
+    boxContents: [],
+    boxContentsSource: null,
     serialLocation: "NO VERIFIED INFORMATION",
     manual: null,
   },
@@ -258,7 +292,10 @@ export const PRINTERS: Record<PrinterId, PrinterProfile> = {
     transferMethods: [],
     officialSlicerName: "NO VERIFIED INFORMATION",
     officialSlicerStatus: "unverified",
-    verifiedAlternativeSlicer: null,
+    hasVerifiedDropInSlicer: false,
+    alternativeSlicerNote: "NO VERIFIED INFORMATION — identify your printer first.",
+    boxContents: [],
+    boxContentsSource: null,
     serialLocation: "NO VERIFIED INFORMATION",
     manual: null,
   },

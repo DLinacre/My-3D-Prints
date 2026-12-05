@@ -25,6 +25,8 @@ test.describe("Project library, 3D preview & backups", () => {
     // Identify PlaySmart so bed-fit check runs on the 3D viewer.
     await page.goto("/printer");
     await page.getByTestId("choose-playsmart").click();
+    await expect(page.getByTestId("confirm-printer-button")).toBeDisabled();
+    await page.getByTestId("physical-confirm-checkbox").check();
     await page.getByTestId("confirm-printer-button").click();
 
     await page.goto("/first-project");

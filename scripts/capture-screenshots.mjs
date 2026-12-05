@@ -54,6 +54,7 @@ await shot("02-printer-wizard.png", true);
 
 // Identify PlaySmart
 await page.getByTestId("choose-playsmart").click();
+await page.getByTestId("physical-confirm-checkbox").check();
 await page.getByTestId("confirm-printer-button").click();
 await page.waitForSelector("text=Polaroid PlaySmart");
 
@@ -147,5 +148,101 @@ await mpage.goto(baseURL + "/");
 await mpage.waitForTimeout(500);
 await mpage.screenshot({ path: join(outDir, "13-mobile-home-light.png") });
 console.log("Saved 13-mobile-home-light.png");
+
+// 10. Phase 2 screens (isolated contexts so earlier project/backup state never leaks)
+const freshPage = async (viewport = { width: 1440, height: 900 }) => {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  await p.goto(baseURL + "/");
+  await p.evaluate(() => window.localStorage.clear());
+  await p.reload();
+  return { ctx, p };
+};
+
+const confirmPlaySmartOn = async (p) => {
+  await p.goto(baseURL + "/printer");
+  await p.getByTestId("choose-playsmart").click();
+  await p.getByTestId("physical-confirm-checkbox").check();
+  await p.getByTestId("confirm-printer-button").click();
+  await p.waitForSelector("h1");
+};
+
+{
+  const { ctx, p } = await freshPage();
+  await p.goto(baseURL + "/printer");
+  await p.getByTestId("choose-not-arrived").click();
+  await p.getByTestId("expect-playsmart").click();
+  await p.getByTestId("pre-arrival-toggle-pc-prep").click();
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "17-pre-arrival-checklist.png"), fullPage: true });
+  console.log("Saved 17-pre-arrival-checklist.png");
+  await ctx.close();
+}
+
+{
+  const { ctx, p } = await freshPage();
+  await confirmPlaySmartOn(p);
+  await p.goto(baseURL + "/first-print");
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "18-first-print-sd-check.png") });
+  console.log("Saved 18-first-print-sd-check.png");
+
+  await p.getByTestId("sd-status-no-sample").click();
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "19-first-print-cura-gates-paused.png"), fullPage: true });
+  console.log("Saved 19-first-print-cura-gates-paused.png");
+
+  for (const id of ["cura-version-known", "gcode-verified", "temps-verified"]) {
+    await p.getByTestId(`toggle-gate-${id}`).click();
+  }
+  await p.getByTestId("cura-slicing-unlocked").scrollIntoViewIfNeeded();
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "20-first-print-cura-unlocked.png") });
+  console.log("Saved 20-first-print-cura-unlocked.png");
+
+  await p.goto(baseURL + "/learn/understanding-filament");
+  await p.getByTestId("next-step-button").click();
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "22-pla-emissions-hse-niosh.png") });
+  console.log("Saved 22-pla-emissions-hse-niosh.png");
+  await ctx.close();
+}
+
+{
+  const { ctx, p } = await freshPage();
+  await p.goto(baseURL + "/downloads#ultimaker-cura");
+  await p.locator("#ultimaker-cura").scrollIntoViewIfNeeded();
+  await p.waitForTimeout(450);
+  await p.screenshot({ path: join(outDir, "21-downloads-cura-compatibility.png") });
+  console.log("Saved 21-downloads-cura-compatibility.png");
+  await ctx.close();
+}
+
+{
+  const { ctx, p } = await freshPage();
+  await confirmPlaySmartOn(p);
+  await p.goto(baseURL + "/projects");
+  await p.getByTestId("new-project-button").click();
+  await p.locator("#new-project-name").fill("Phone stand v1");
+  await p.getByTestId("create-project-submit").click();
+  await p.goto(baseURL + "/");
+  await p.getByTestId("local-backup-reminder").scrollIntoViewIfNeeded();
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "23-home-backup-reminder.png") });
+  console.log("Saved 23-home-backup-reminder.png");
+  await ctx.close();
+}
+
+{
+  const { ctx, p } = await freshPage({ width: 390, height: 844 });
+  await p.goto(baseURL + "/printer");
+  await p.getByTestId("choose-not-arrived").click();
+  await p.getByTestId("expect-playsmart").click();
+  await p.goto(baseURL + "/first-print");
+  await p.waitForTimeout(350);
+  await p.screenshot({ path: join(outDir, "24-mobile-first-print-expected.png") });
+  console.log("Saved 24-mobile-first-print-expected.png");
+  await ctx.close();
+}
 
 await browser.close();

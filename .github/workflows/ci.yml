@@ -73,7 +73,9 @@ jobs:
           retention-days: 7
 
   desktop-frontend:
-    name: Windows Helper — TypeScript & Vite build
+    # This checks the React/TypeScript frontend ONLY. It is NOT a Windows
+    # installer test — see windows-native-installer below for real MSI/NSIS builds.
+    name: Windows Helper — frontend TS & Vite only (NOT an installer test)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -93,5 +95,13 @@ jobs:
       - name: Verify catalogue URLs match Rust allowlists
         run: npm run check:allowlist
 
-      - name: Typecheck & build Tauri frontend
+      - name: Typecheck & build Tauri frontend (frontend only — no Rust/MSI/EXE produced)
         run: npm run build
+
+  windows-native-installer:
+    name: Windows Helper — native Windows MSI & EXE build + asset verification
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-installer.yml
+    with:
+      retention_days: 7

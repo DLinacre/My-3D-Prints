@@ -19,6 +19,7 @@ test("every main route loads with an H1 and zero runtime errors", async ({ page 
     { path: "/", h1: /Let’s make your first 3D print/i },
     { path: "/printer", h1: /Which Polaroid printer/i },
     { path: "/learn", h1: /Learn 3D printing step by step/i },
+    { path: "/first-print", h1: /^My First Print$/i },
     { path: "/first-project", h1: /My First Project/i },
     { path: "/projects", h1: /My Projects/i },
     { path: "/downloads", h1: /Safe, verified downloads/i },
@@ -73,6 +74,8 @@ test("printer wizard gates machine lessons, unlocks exact steps, and resets on m
   await page.getByTestId("choose-unsure").click();
   await expect(page.getByText("Where is the screen?")).toBeVisible();
   await page.getByRole("button", { name: "Mine is a PlaySmart" }).click();
+  await expect(page.getByTestId("confirm-printer-button")).toBeDisabled();
+  await page.getByTestId("physical-confirm-checkbox").check();
   await page.getByTestId("confirm-printer-button").click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Polaroid PlaySmart");
   await expect(page.getByText("120 × 120 × 120")).toBeVisible();
@@ -96,6 +99,8 @@ test("printer wizard gates machine lessons, unlocks exact steps, and resets on m
   await page.goto("/printer");
   await page.getByRole("button", { name: "Change printer" }).click();
   await page.getByTestId("choose-modelsmart-250s").click();
+  await expect(page.getByTestId("confirm-printer-button")).toBeDisabled();
+  await page.getByTestId("physical-confirm-checkbox").check();
   await page.getByTestId("confirm-printer-button").click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Polaroid ModelSmart 250S");
 

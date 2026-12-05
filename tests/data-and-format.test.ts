@@ -139,6 +139,8 @@ describe("12-lesson course integrity", () => {
 describe("software catalogue & first-project safety", () => {
   it("has required verified metadata for every software entry", () => {
     expect(SOFTWARE_CATALOGUE.length).toBeGreaterThanOrEqual(7);
+    const softwareIds = SOFTWARE_CATALOGUE.map((s) => s.id);
+    expect(new Set(softwareIds).size).toBe(softwareIds.length);
     for (const item of SOFTWARE_CATALOGUE) {
       expect(item.publisher.length).toBeGreaterThan(3);
       expect(item.officialPageUrl).toMatch(/^https?:\/\//);

@@ -133,6 +133,8 @@ test.describe("Lesson player & read-aloud", () => {
   test("troubleshooting topic filter jumps to relevant verified PlaySmart steps", async ({ page }) => {
     await page.goto("/printer");
     await page.getByTestId("choose-playsmart").click();
+    await expect(page.getByTestId("confirm-printer-button")).toBeDisabled();
+    await page.getByTestId("physical-confirm-checkbox").check();
     await page.getByTestId("confirm-printer-button").click();
 
     await page.goto("/learn/troubleshooting?topic=first-layer");

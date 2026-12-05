@@ -16,16 +16,19 @@ import {
 } from "lucide-react";
 import type { LessonStep } from "@/data/lessons";
 import { LESSONS } from "@/data/lessons";
+import { getOfficialVideo } from "@/data/videos";
+import { OfficialVideoCard } from "./OfficialVideoCard";
 import { StepDiagram } from "./StepDiagram";
 import { SpeechControls } from "./SpeechControls";
 import { usePrinter } from "./PrinterProvider";
 import { usePreferences } from "./PreferencesProvider";
 
-export function buildSpokenText(step: LessonStep): string {
+export function buildSpokenText(step: LessonStep, videoCaption?: string): string {
   const parts = [step.title, step.explanation];
   if (step.why) parts.push(`Why this matters: ${step.why}`);
   if (step.safety) parts.push(`Safety note: ${step.safety}`);
   if (step.tip) parts.push(`Tip: ${step.tip}`);
+  if (videoCaption) parts.push(`Official Polaroid video tip: ${videoCaption}`);
   return parts.join(" ");
 }
 
@@ -51,6 +54,8 @@ export function LessonPlayer({
   const {
     state,
     hydrated,
+    printerId,
+    hasVerifiedPrinter,
     setLessonStepIndex,
     markLessonComplete,
     resetLesson,
@@ -91,6 +96,9 @@ export function LessonPlayer({
 
   const step = steps[stepIndex];
   const isLast = stepIndex === steps.length - 1;
+  // Official Polaroid 3D videos are PlaySmart-only: never show them for 250S or unverified users.
+  const officialVideo =
+    hasVerifiedPrinter && printerId === "playsmart" ? getOfficialVideo(step?.videoId) : null;
 
   const finishLesson = useCallback(() => {
     if (typeof lessonId === "number") {
@@ -150,7 +158,7 @@ export function LessonPlayer({
           Lesson complete — well done!
         </h2>
         <p className="mt-3 text-lg text-muted max-w-xl mx-auto">
-          Your progress is saved on this device. Take a break whenever you like — there is no rush.
+          Your lesson ticks are saved in this browser on this computer only — they never sync to another browser or PC. Take a break whenever you like.
         </p>
         <div className="mt-8 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
           {nextLesson && (
@@ -244,6 +252,24 @@ export function LessonPlayer({
               Source: {step.source}
             </span>
           </div>
+          {step.extraSources && step.extraSources.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 list-none p-0" aria-label="Primary source links">
+              {step.extraSources.map((src) => (
+                <li key={src.href}>
+                  <a
+                    href={src.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-accent hover:underline"
+                  >
+                    {src.label}
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* 2. One simple explanation */}
@@ -312,9 +338,12 @@ export function LessonPlayer({
           </div>
 
           {/* 5. Read aloud (pause, resume, speed) */}
-          <SpeechControls text={buildSpokenText(step)} />
+          <SpeechControls text={buildSpokenText(step, officialVideo?.caption)} />
         </div>
       </div>
+
+      {/* Optional official Polaroid 3D video (PlaySmart only) — click-to-play, short caption, no transcript */}
+      {officialVideo && <OfficialVideoCard video={officialVideo} />}
 
       {/* 3 & 4. Large NEXT and BACK buttons */}
       <div className="sticky bottom-[4.5rem] lg:bottom-3 z-30 card p-2.5 sm:p-3 border-2 border-border-strong shadow-2xl bg-surface/97 backdrop-blur">

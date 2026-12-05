@@ -15,8 +15,11 @@ Polaroid 3D's UK licensee (Environmental Business Products Ltd) closed in April 
 **My 3D Prints** fills that gap honestly:
 
 - **One picture. One simple step at a time.** Every lesson step pairs an animated, numbered SVG diagram (with **Show me again**) with a short plain-English explanation, optional **Read aloud** (play / pause / resume / adjustable speed / stop) and the original manual page reference.
-- **Gated by your exact printer.** Machine-specific steps stay locked until you identify your model. Changing or resetting your printer re-locks machine steps so PlaySmart and ModelSmart 250S instructions can never be mixed up.
+- **Gated by your exact printer — including "not arrived yet".** Machine-specific steps stay locked until you physically check the real printer's label and features. You can save an **expected** PlaySmart or 250S while waiting for delivery (unlocking a 7-card pre-arrival checklist, Lessons 1, 7 & 8, My Projects and `/first-print` preparation) without unlocking loading, calibration or printing steps. Changing or resetting your printer re-locks machine steps so PlaySmart and ModelSmart 250S instructions can never be mixed up.
 - **`NO DATA AVAILABLE` / `NO VERIFIED INFORMATION` over guessing.** Where a manual or publisher gives no figure (for example PlaySmart print speed), the app says so instead of inventing numbers.
+- **Honest Cura compatibility.** UltiMaker Cura **5.14.0** is available to download today, but Polaroid's V1.1 guide documented **Cura 4.5.0** with extra Polaroid profiles that are no longer officially downloadable. Cura 5.14.0 is **NOT** a verified drop-in for either printer: `src/data/curaStatus.ts` separates the 4 facts (available version, historical guide version, missing profiles, unverified G-code/temps), and `/first-print` holds PlaySmart slicing behind 3 explicit verification checks. We never invent nozzle/bed temperatures or start/end G-code.
+- **HSE & NIOSH emissions safety.** Even PLA releases ultrafine particles (UFPs) and VOCs — a mild smell does *not* mean harmless air. Lesson 3, Lesson 10, pre-arrival card 7 and `/first-print` cite [UK HSE RR1146 (2019, archived)](https://webarchive.nationalarchives.gov.uk/ukgwa/20241206190319/https://www.hse.gov.uk/research/rrhtm/rr1146.htm) and [US NIOSH 2024-103 (*Approaches to Safe 3D Printing*)](https://www.cdc.gov/niosh/docs/2024-103/pdfs/2024-103.pdf): ventilate, watch the first layer then keep your distance, use the lowest supplier-recommended nozzle temperature, and keep children, pets and anyone with asthma away while printing.
+- **Local-only backup reminders.** Home, `/projects`, `/first-project` and `/first-print` show when projects have never been backed up, have edits newer than the last full export, or have a backup ≥14 days old — with a one-click `.my3dprint` export button. Nothing syncs between devices.
 - **Safety-first practice model.** The built-in First Project designer generates a smooth **decorative learning pot + lift-off lid** (56 mm) — *never* a functional herb grinder, because FDM layers, brass/steel nozzles and uncertified filament are unsafe for food or inhalation contact. Guided exercises explain why directly.
 
 ---
@@ -35,18 +38,23 @@ Polaroid 3D's UK licensee (Environmental Business Products Ltd) closed in April 
 | --- | --- | --- |
 | ![Mobile lesson view](docs/screenshots/12-mobile-lesson.png) | ![Lesson in light mode](docs/screenshots/11-lesson-light-mode.png) | ![Windows Helper software dashboard](docs/screenshots/16-windows-helper-software.png) |
 
-All 16 real screenshots live in [`docs/screenshots/`](docs/screenshots/).
+| Pre-arrival checklist (expected PlaySmart) | My First Print — SD sample check | Cura compatibility notice |
+| --- | --- | --- |
+| ![Pre-arrival checklist](docs/screenshots/17-pre-arrival-checklist.png) | ![My First Print SD card check](docs/screenshots/18-first-print-sd-check.png) | ![Cura 5.14.0 vs 4.5.0 notice](docs/screenshots/21-downloads-cura-compatibility.png) |
+
+All 24 real screenshots live in [`docs/screenshots/`](docs/screenshots/).
 
 ---
 
-## What's inside (11 routes)
+## What's inside (12 routes)
 
 | Route | What it does |
 | --- | --- |
-| `/` | Dashboard: next recommended lesson, setup checklist progress, printer summary, first-project milestones. |
-| `/printer` | 4-way identification wizard (PlaySmart / ModelSmart 250S / Other Polaroid / Not sure) with visual clues, label location & lift safety, optional local label photo (raster formats only), exact verified specs. |
+| `/` | Dashboard: next recommended lesson, setup checklist progress, printer summary (confirmed or expected), pre-arrival progress, local backup reminder, first-project milestones. |
+| `/printer` | Identification wizard (PlaySmart / ModelSmart 250S / Other Polaroid / Not sure / **Not arrived yet**) with visual clues, label location & lift safety, physical label/features confirmation checkbox, optional local label photo (raster formats only), exact verified specs, original box contents and the 7-card **pre-arrival checklist**. |
 | `/learn` | All 12 lessons with completion state and estimated minutes. |
-| `/learn/[slug]` | Step-by-step `LessonPlayer` (Back / Next / keyboard arrows, persisted step index, Show me again diagram replay, Read aloud, original manual page links, guided safety exercises). Also powers `/learn/troubleshooting?topic=<id>` filtered symptom shortcuts. |
+| `/learn/[slug]` | Step-by-step `LessonPlayer` (Back / Next / keyboard arrows, persisted step index, Show me again diagram replay, Read aloud, original manual page links, guided safety exercises). For a confirmed PlaySmart, relevant steps embed **official Polaroid 3D YouTube tutorials** behind a click-to-play facade (short caption, no transcript; zero YouTube requests until tapped). Also powers `/learn/troubleshooting?topic=<id>` filtered symptom shortcuts. |
+| `/first-print` | First real print pathway: **(1)** check & back up the original SD card for a ready-made `.gcode` sample (no slicer needed if present); **(2)** if no sample on PlaySmart, 3 Cura verification gates (version gap, custom start/end G-code, verified spool temperatures) before Lesson 9 slicing unlocks, or Polaroid Prep + chipped cartridge guidance on 250S; **(3)** choose a first design to make. |
 | `/first-project` | Procedural decorative pot + lid designer (diameter, height, wall thickness, clearance), live Three.js preview, STL downloads, one-click **Save both STLs as a project**. |
 | `/projects` | Local IndexedDB project library: create original or imported projects, filter by status/category, total filament used. |
 | `/projects/[id]` | Project workspace: 3D model preview (`STL` / `OBJ` / `3MF`) with orbit/zoom/wireframe/spin/grid/bed-box, real X/Y/Z dimensions & PlaySmart/250S bed-fit + 5 mm brim check, sliced print files (`.gcode`/`.gco`/`.ebp`) with G-code time/filament/layer summary, print log, raster photos, notes, per-project `.my3dprint` backup export, delete confirmation. |
@@ -90,7 +98,7 @@ Every lesson step has an accessible SVG diagram (`StepDiagram.tsx`), plain-Engli
 
 ### Verified Windows software links (`src/data/software.ts`)
 
-- **UltiMaker Cura 5.14.0** (released 2026-11-05) — x64 `.exe` / `.msi` / ARM64 `.exe` on official `Ultimaker/Cura` GitHub. No published Windows SHA-256; check UltiMaker digital signature.
+- **UltiMaker Cura 5.14.0** (released 2026-11-05) — x64 `.exe` / `.msi` / ARM64 `.exe` on official `Ultimaker/Cura` GitHub. No published Windows SHA-256; check UltiMaker digital signature. **PlaySmart caveat:** Polaroid's V1.1 guide used **Cura 4.5.0** + Polaroid printer/material profiles; Cura 5.14.0 has **no official Polaroid PlaySmart profile** and its G-code output is **unverified** until a user verifies start/end G-code and material temperatures. Never labelled "Recommended first".
 - **Autodesk Tinkercad** — official browser app only (`tinkercad.com`); Autodesk publishes **no** Windows EXE.
 - **Blender 5.3.0** (released 2026-11-10) — official `.msi` + published `blender-5.3.0.sha256` (verified automatically in the Windows Helper).
 - **FreeCAD 26.3** (released 2026-12-03) — official `FreeCAD/FreeCAD` Windows x86_64 installer.
@@ -103,7 +111,7 @@ Every lesson step has an accessible SVG diagram (`StepDiagram.tsx`), plain-Engli
 
 - **Web stack:** Next.js **16.5.0** (App Router) · React **19.3.1** · TypeScript **5.9** (strict) · Tailwind CSS **4.3.5** · Three.js **0.187.0** · `lucide-react`. Only **4 runtime dependencies** in `package.json`.
 - **No backend database:** preferences & learner progress use `useSyncExternalStore` over versioned `localStorage` (`my3dprints:prefs:v1`, `my3dprints:state:v1`); projects, binary files, photos, print logs and backup history use IndexedDB (`my-3d-prints`, v1).
-- **Backups (`.my3dprint`):** JSON envelope with SHA-256 integrity check, schema version, project/file/photo/log payloads. `parseBackup` eagerly validates base64 size/syntax and enforces a raster-only photo allowlist (`image/jpeg`, `image/png`, `image/webp`, `image/gif`) *before* opening the import dialog. Conflicts default to **Import as new copies** (`<name> (imported copy)`), never silent overwrite.
+- **Backups (`.my3dprint`):** JSON envelope with SHA-256 integrity check, schema version, and **projects, binary files, raster photos and print logs**. `parseBackup` eagerly validates base64 size/syntax and enforces a raster-only photo allowlist (`image/jpeg`, `image/png`, `image/webp`, `image/gif`) *before* opening the import dialog. Conflicts default to **Import as new copies** (`<name> (imported copy)`), never silent overwrite. Full exports record up to 25 entries in IndexedDB `backup-history`, driving `getBackupReminderStatus()` (`never-backed-up` / `changes-since-backup` / `overdue` ≥14 days / `up-to-date`). **Honest coverage limit:** lesson ticks (`localStorage`) and the printer label photo are **not** inside `.my3dprint`, so lesson ticks alone never trigger a false "projects backed up" claim.
 - **PWA / offline:** `public/manifest.webmanifest` + dependency-free `public/sw.js` (network-first navigations falling back to cached pages / `offline.html`; cache-first with background refresh for same-origin static assets; external origins and IndexedDB never cached by the SW).
 - **Read aloud:** Web Speech API (`window.speechSynthesis`) with text chunking for long passages and Chrome's ~15 s pause/resume keep-alive bug handled. Nothing is sent to a speech server.
 - **Accessibility:** large touch targets, 3 text sizes, dark & light high-contrast themes, reduced-motion support, focus-trapped modals, ARIA live announcements, keyboard step navigation (`←` / `→`).
@@ -136,7 +144,7 @@ npm run start      # serves .next on port 3000
 | `npm run start` | Production server |
 | `npm run lint` | ESLint 9 + `eslint-config-next` (0 warnings) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest unit + component suite (48 tests) |
+| `npm test` | Vitest unit + component suite (68 tests across 7 files) |
 | `npm run test:e2e` | Playwright desktop + mobile Chromium E2E (build first, or set `PLAYWRIGHT_BASE_URL`) |
 | `npm run check` | `lint && typecheck && test && build` in one gate |
 | `node scripts/generate-icons.mjs` | Regenerates PWA + Tauri icons (requires `sharp`; generated icons are committed) |
@@ -158,12 +166,17 @@ Run on **2026-12-04** in a Debian 12 / Node 22 environment:
 
 - ✅ **ESLint:** 0 errors, 0 warnings.
 - ✅ **TypeScript:** `tsc --noEmit` clean (web + `desktop-launcher` frontend).
-- ✅ **Vitest:** **5 files, 48/48 passing** — formatters, printer specs & brim fit, 12-lesson data integrity & machine gating, diagram coverage for every referenced diagram kind, STL/OBJ parse & round-trip, G-code summary, speech chunking, IndexedDB CRUD/cascade/stats, `.my3dprint` copy-vs-replace & tamper/oversize/SVG rejection, Windows Helper SHA-256 parser (GNU/BSD/bare/CRLF/missing-entry), `LessonPlayer`, `PrinterGate`, `Modal`.
-- ✅ **Playwright E2E:** **13/13 active tests passing** against the production build on desktop (1440×900) and mobile Pixel 7 (390×844) Chromium with SwiftShader WebGL; 9 mobile runs skip by design because the speech and project/backup suites run once on desktop. Covers all routes + 404 with zero page errors, mobile tab bar & no horizontal overflow, printer gating & model-switch reset, theme/text-size persistence, downloads honesty, step-by-step + reload persistence + mocked speech play/pause/resume/rate/stop, troubleshooting topic jump, procedural STL download → save → WebGL preview & dimensions → print log → notes reload, STL import + G-code upload + wrong-type rejection, and full backup export → edit → re-import conflict → copy preserves original notes.
+- ✅ **Vitest:** **7 files, 68/68 passing locally** — formatters, printer specs & brim fit, 12-lesson data integrity & machine gating, diagram coverage for every referenced diagram kind, STL/OBJ parse & round-trip, G-code summary, speech chunking, IndexedDB CRUD/cascade/stats, `.my3dprint` copy-vs-replace & tamper/oversize/SVG rejection, Windows Helper SHA-256 parser, `LessonPlayer`, `PrinterGate`, `Modal`, **plus** Phase 2 tests (`phase2-content-and-state.test.tsx`: expected vs confirmed state sanitiser & provider actions, official Polaroid 3D video IDs & click-to-play facade, Cura 4.5.0/5.14.0 separation & no invented temps/G-code, HSE/NIOSH PLA claims, pre-arrival & Cura gate diagrams, backup reminder staleness) and `windows-installer-verify.test.ts` (OLE2 MSI + MZ/PE EXE header checks, minimum-size stub rejection, exact release filenames, SHA256SUMS round-trip & tamper detection, duplicate-bundle fail-closed, static GitHub Actions gate contract).
+- ✅ **Playwright E2E:** **19/19 active tests passing locally** (15 device-skipped) against the production build on desktop (1440×900) and mobile Pixel 7 (390×844) Chromium with SwiftShader WebGL. Covers all 12 routes + 404 with zero page errors, mobile tab bar & no horizontal overflow, physical label checkbox gating & model-switch reset, expected-printer pre-arrival checklist persistence & locked machine lessons until arrival confirmation, PlaySmart click-to-play official videos (and zero PlaySmart videos on 250S lessons), `/first-print` SD sample branch + 3-gate Cura slicing hold/unlock/pause-on-untick, Cura notice & HSE/NIOSH links, one-click backup reminder export, theme/text-size persistence, speech play/pause/resume/rate/stop, troubleshooting jump, procedural STL → save → WebGL preview → print log → notes reload, STL/G-code upload & wrong-type rejection, and full backup conflict copy-vs-replace.
 - ✅ **Rust allowlist CI guard:** 8 installer/checksum URLs + 9 publisher/manual URLs verified against `src-tauri/src/lib.rs`.
-- ⚠️ **Windows native build:** the Linux build sandbox has no Rust toolchain or Windows GUI, so `cargo` / MSI / NSIS were **not executed locally**. The Tauri React frontend (`tsc --noEmit && vite build`) compiles cleanly; the Rust + `.msi`/`.exe` build runs on **`windows-latest`** via `.github/workflows/launcher-release.yml`.
+- ⚠️ **Local Windows native build limitation:** this Linux sandbox has no `cargo`/`rustc` or Windows GUI, so native Rust compilation and MSI/NSIS bundling **cannot run locally**. Only the Helper React frontend (`tsc --noEmit && vite build`) and the Node installer-verifier logic run locally.
 
-CI (`.github/workflows/ci.yml`) runs three jobs on every PR/push to `main`: web lint/types/tests/build, Playwright E2E (with failure report artifact), and Windows Helper allowlist + frontend build.
+CI (`.github/workflows/ci.yml`) runs **four** jobs on every PR/push to `main`:
+
+1. `web-quality` — ESLint, TypeScript, Vitest, Next production build (Ubuntu).
+2. `web-e2e` — Playwright desktop + mobile against production build, uploads failure report (Ubuntu).
+3. `desktop-frontend` — Rust allowlist check + Helper TypeScript/Vite build only (**explicitly labelled NOT an installer test**; Ubuntu).
+4. `windows-native-installer` — calls reusable [`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml) on **`windows-latest`**: installs stable MSVC Rust, runs `npx tauri build --bundles msi,nsis`, runs `npm run verify:installers` (real OLE2 `.msi` header, real `MZ`+`PE\0\0` `.exe` header, >1 MB size check, exact release filenames, `SHA256SUMS.txt` generation + re-verification), records `Get-AuthenticodeSignature` status honestly in the job summary, and uploads `windows-helper-installers` artifact.
 
 ---
 
@@ -175,9 +188,9 @@ CI (`.github/workflows/ci.yml`) runs three jobs on every PR/push to `main`: web 
 2. *(Optional but recommended)* Set `NEXT_PUBLIC_SITE_URL=https://<your-domain>` so Open Graph / canonical `metadataBase` uses your public URL. Otherwise `VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL` are used automatically.
 3. Because all project data lives in the user's browser (`localStorage` + IndexedDB), no database or secret keys are required.
 
-### Windows Helper release
+### Windows Helper release (gated on reviewed `main` + native Windows build)
 
-See [`desktop-launcher/README.md`](desktop-launcher/README.md#publishing-a-release-via-github-actions). Trigger **Build & Release Windows Helper** with tag `helper-v0.1.0` (optionally set repo variable `MY3DPRINTS_SITE_URL` to your Vercel URL first). Once published, `/launcher` automatically surfaces `My-3D-Prints-Helper-<version>-x64.msi` / `-setup.exe` and `SHA256SUMS.txt` is attached to the release.
+See [`desktop-launcher/README.md`](desktop-launcher/README.md#publishing-a-release-via-github-actions). Releases **cannot** run from a feature branch or an unmerged commit: `.github/workflows/launcher-release.yml` requires a commit already merged into `main` via PR, matching versions in `package.json` / `tauri.conf.json` / `Cargo.toml`, a green native `windows-latest` MSI + NSIS build, and approval of the protected **`production-release`** GitHub Environment before `sha256sum -c SHA256SUMS.txt` passes and assets are uploaded. No releases have been published from this working branch.
 
 ---
 
@@ -185,18 +198,22 @@ See [`desktop-launcher/README.md`](desktop-launcher/README.md#publishing-a-relea
 
 ```text
 src/
-  app/                     # Next.js App Router pages (11 routes + error/loading/404)
-  components/              # AppShell, LessonPlayer, StepDiagram, ModelViewer, dialogs, providers
-  data/                    # printers.ts, software.ts, lessons.ts, firstProject.ts (shared with Helper)
-  lib/                     # db.ts (IndexedDB), backup.ts, geometry.ts, speech.ts, format.ts, localStore.ts
+  app/                     # Next.js App Router pages (12 routes incl. /first-print + error/loading/404)
+  components/              # AppShell, LessonPlayer, StepDiagram, OfficialVideoCard, PreArrivalChecklist,
+                           # CuraCompatibilityNotice, LocalBackupReminder, ModelViewer, dialogs, providers
+  data/                    # printers.ts, software.ts, curaStatus.ts, videos.ts, safety.ts, preArrival.ts,
+                           # firstPrint.ts, lessons.ts, firstProject.ts
+  lib/                     # db.ts (IndexedDB), backup.ts, backupExport.ts, backupReminder.ts,
+                           # geometry.ts, speech.ts, format.ts, localStore.ts
 desktop-launcher/          # Tauri v2 Windows 11 Helper (React + Vite frontend, Rust backend)
   src-tauri/               # Cargo.toml, tauri.conf.json, capabilities, src/lib.rs (allowlisted commands)
 public/                    # manifest.webmanifest, sw.js, offline.html, icons, og-image.png
 scripts/                   # generate-icons.mjs, capture-screenshots.mjs
-tests/                     # Vitest unit & component tests (48)
+tests/                     # Vitest unit & component tests (68 across 7 files)
 e2e/                       # Playwright E2E specs + sandbox Chromium bootstrap
-docs/screenshots/          # Real screenshots used in this README
-.github/workflows/         # ci.yml (Ubuntu) & launcher-release.yml (Windows MSI/NSIS release)
+docs/screenshots/          # 24 real screenshots used in this README
+.github/workflows/         # ci.yml (4 jobs), windows-installer.yml (reusable windows-latest MSI/NSIS),
+                           # launcher-release.yml (reviewed-main gate -> native build -> production-release env)
 ```
 
 ## Disclaimer

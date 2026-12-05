@@ -1,0 +1,122 @@
+name: Native Windows Installer Build
+
+# Reusable workflow: compiles the REAL Tauri v2 Rust app + WiX MSI + NSIS EXE on
+# windows-latest, validates binary headers/sizes, and generates SHA256SUMS.txt.
+# Called by ci.yml on every PR and by launcher-release.yml before any release.
+
+on:
+  workflow_call:
+    inputs:
+      site_url:
+        description: "Optional deployed My 3D Prints URL baked into VITE_MY3DPRINTS_SITE_URL"
+        required: false
+        type: string
+        default: ""
+      retention_days:
+        description: "Days to retain the verified installer artifact"
+        required: false
+        type: number
+        default: 14
+    outputs:
+      version:
+        description: "Helper version read from tauri.conf.json"
+        value: ${{ jobs.build.outputs.version }}
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: "Optional deployed My 3D Prints URL"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Native Windows build — Rust + MSI + NSIS + SHA-256 verify
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    env:
+      VITE_MY3DPRINTS_SITE_URL: ${{ inputs.site_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop-launcher/package-lock.json
+
+      - name: Install stable Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-launcher/src-tauri -> target
+
+      - name: Install Helper frontend dependencies
+        working-directory: desktop-launcher
+        run: npm ci
+
+      - name: Verify every catalogue URL matches the Rust allowlists
+        working-directory: desktop-launcher
+        run: npm run check:allowlist
+
+      - name: Read Helper version
+        id: meta
+        working-directory: desktop-launcher
+        shell: pwsh
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          "version=$($conf.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Building native Windows Helper version $($conf.version)"
+
+      - name: Compile native Tauri app & bundle WiX MSI + NSIS EXE (real Windows build)
+        working-directory: desktop-launcher
+        run: npx tauri build --bundles msi,nsis
+
+      - name: Verify real MSI & NSIS binaries and generate SHA256SUMS.txt
+        working-directory: desktop-launcher
+        run: npm run verify:installers
+
+      - name: Record Authenticode signature status honestly
+        shell: pwsh
+        env:
+          HELPER_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "release-assets/My-3D-Prints-Helper-$env:HELPER_VERSION-x64.msi",
+            "release-assets/My-3D-Prints-Helper-$env:HELPER_VERSION-x64-setup.exe"
+          )
+          $lines = @(
+            "",
+            "### Authenticode signature status",
+            ""
+          )
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f
+            $name = Split-Path $f -Leaf
+            Write-Host "$name : $($sig.Status)"
+            $lines += "- ``$name``: **$($sig.Status)**"
+            if ($sig.Status -ne "Valid") {
+              $lines[-1] += " (expected on CI builds without a paid code-signing certificate; never claimed as signed)"
+            }
+          }
+          $lines -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload verified Windows installers & SHA256SUMS.txt
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-helper-installers
+          path: |
+            release-assets/My-3D-Prints-Helper-*.msi
+            release-assets/My-3D-Prints-Helper-*-setup.exe
+            release-assets/SHA256SUMS.txt
+            release-assets/installer-manifest.json
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}

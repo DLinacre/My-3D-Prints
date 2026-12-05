@@ -10,7 +10,9 @@ import {
   Circle,
   Download,
   FolderArchive,
+  PackageOpen,
   Play,
+  PlayCircle,
   Printer,
   ShieldCheck,
   Sparkles,
@@ -20,7 +22,10 @@ import { usePrinter } from "@/components/PrinterProvider";
 import { NewProjectButton } from "@/components/ProjectDialogs";
 import { InstallPWAButton } from "@/components/PWA";
 import { NoVerifiedBadge, VerifiedBadge } from "@/components/StatusBadge";
+import { LocalBackupReminder } from "@/components/LocalBackupReminder";
 import { LESSONS } from "@/data/lessons";
+import { PRE_ARRIVAL_ITEMS } from "@/data/preArrival";
+import { PRINTERS } from "@/data/printers";
 import { getLibraryStats, listProjects, type LibraryStats, type Project } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 
@@ -30,6 +35,8 @@ export default function HomePage() {
     printer,
     printerId,
     hasVerifiedPrinter,
+    hasExpectedPrinter,
+    expectedPrinterId,
     state,
     nextRecommendedLesson,
     completedCount,
@@ -56,16 +63,19 @@ export default function HomePage() {
   }, []);
 
   const availableLessons = LESSONS.filter((l) => !l.requiresVerifiedPrinter || hasVerifiedPrinter).length;
+  const preArrivalDone = PRE_ARRIVAL_ITEMS.filter((item) => state.preArrivalChecklist[item.id]).length;
 
   const milestones = [
     {
       id: "identify",
-      title: "Identify your Polaroid printer",
-      desc: "So every picture and menu matches your machine.",
+      title: "Confirm your printer in person",
+      desc: hasExpectedPrinter
+        ? "Saved as EXPECTED only — check the real label when it arrives to unlock machine steps."
+        : "Check its label so every picture and menu matches — or mark not arrived yet.",
       done: hasVerifiedPrinter,
       auto: true,
       href: "/printer",
-      action: hasVerifiedPrinter ? "View printer" : "Identify now",
+      action: hasVerifiedPrinter ? "View printer" : hasExpectedPrinter ? "Pre-arrival checklist" : "Identify now",
     },
     {
       id: "setup",
@@ -77,16 +87,16 @@ export default function HomePage() {
     },
     {
       id: "software",
-      title: "Get safe software (or check your SD card)",
-      desc: "Lesson 6 & the Download Centre — genuine publishers only.",
+      title: "Check your original SD card first",
+      desc: "A genuine sample print needs no slicer. If missing, check Cura gates before slicing.",
       done: Boolean(state.firstPrintMilestones.software),
-      href: "/downloads",
-      action: "Open Downloads",
+      href: "/first-print",
+      action: "Open First Print",
     },
     {
       id: "design",
       title: "Pick or design one simple object",
-      desc: "A phone stand, cable organiser or our decorative two-part model.",
+      desc: "A phone stand, cable organiser or our decorative two-part pot (learning only).",
       done: Boolean(state.firstPrintMilestones.design),
       href: "/first-project",
       action: "My First Project",
@@ -144,13 +154,21 @@ export default function HomePage() {
               )}
               {!hasVerifiedPrinter && (
                 <Link href="/printer" className="btn btn-secondary btn-xl" data-testid="hero-identify-button">
-                  <Printer className="h-6 w-6" aria-hidden="true" />
-                  Identify my printer
+                  {hasExpectedPrinter ? (
+                    <PackageOpen className="h-6 w-6" aria-hidden="true" />
+                  ) : (
+                    <Printer className="h-6 w-6" aria-hidden="true" />
+                  )}
+                  {hasExpectedPrinter ? "Pre-arrival checklist" : "Identify my printer"}
                 </Link>
               )}
+              <Link href="/first-print" className="btn btn-ghost btn-xl !border-accent/40">
+                <PlayCircle className="h-6 w-6 text-accent" aria-hidden="true" />
+                My First Print
+              </Link>
               <Link href="/first-project" className="btn btn-ghost btn-xl">
                 <Sparkles className="h-6 w-6 text-amber" aria-hidden="true" />
-                My First Project
+                Design a project
               </Link>
             </div>
 
@@ -171,6 +189,8 @@ export default function HomePage() {
               <span className="text-sm font-bold uppercase tracking-wider text-muted">Your printer</span>
               {hasVerifiedPrinter ? (
                 <VerifiedBadge label="MANUAL VERIFIED" />
+              ) : hasExpectedPrinter ? (
+                <span className="badge bg-amber-soft text-amber border-amber/50">EXPECTED — NOT CONFIRMED</span>
               ) : printerId ? (
                 <NoVerifiedBadge />
               ) : null}
@@ -206,6 +226,23 @@ export default function HomePage() {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </>
+            ) : hasExpectedPrinter && expectedPrinterId ? (
+              <>
+                <h2 className="mt-3 text-2xl font-extrabold text-text">
+                  Expecting: {PRINTERS[expectedPrinterId].name}
+                </h2>
+                <p className="mt-2 text-muted">
+                  Not confirmed yet — loading, calibration and printing lessons stay locked until you check the real
+                  machine&apos;s label. You can get ready now:
+                </p>
+                <p className="mt-3 text-sm font-bold text-amber">
+                  {preArrivalDone} of {PRE_ARRIVAL_ITEMS.length} pre-arrival cards ticked
+                </p>
+                <Link href="/printer" className="mt-4 btn btn-primary w-full btn-xl" data-testid="home-pre-arrival-cta">
+                  <PackageOpen className="h-5 w-5" aria-hidden="true" />
+                  Open pre-arrival checklist
+                </Link>
+              </>
             ) : (
               <>
                 <h2 className="mt-3 text-2xl font-extrabold text-text">Which Polaroid do you have?</h2>
@@ -217,11 +254,21 @@ export default function HomePage() {
                   <Printer className="h-5 w-5" aria-hidden="true" />
                   Find my printer in 1 minute
                 </Link>
+                <Link
+                  href="/printer"
+                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-amber hover:underline"
+                >
+                  <PackageOpen className="h-4 w-4" aria-hidden="true" />
+                  Haven&apos;t received your printer yet? Save as expected →
+                </Link>
               </>
             )}
           </div>
         </div>
       </section>
+
+      {/* Prominent local-only storage & backup reminder */}
+      <LocalBackupReminder />
 
       {/* First print roadmap */}
       <section aria-labelledby="roadmap-heading" className="card p-5 sm:p-7">
@@ -289,10 +336,17 @@ export default function HomePage() {
               tone: "text-accent",
             },
             {
+              href: "/first-print",
+              icon: PlayCircle,
+              title: "My First Print",
+              desc: "Check your original SD card for a sample print first — or see what must be verified before slicing in Cura.",
+              tone: "text-accent",
+            },
+            {
               href: "/first-project",
               icon: Sparkles,
               title: "My First Project",
-              desc: "Decorative two-part grinder design (learning only), phone stand & cable organiser — with free practice STLs.",
+              desc: "Phone stand, cable organiser & decorative two-part pot (learning only — never for food or grinding), with free practice STLs.",
               tone: "text-amber",
             },
             {
@@ -382,8 +436,9 @@ export default function HomePage() {
           <div>
             <h2 className="text-xl font-extrabold text-text">Use it beside your printer</h2>
             <p className="mt-2 text-muted">
-              Install My 3D Prints on your Windows 11 desktop or phone home screen. Your projects stay on your device —
-              nothing is sent to a cloud database.
+              Install My 3D Prints on your Windows 11 desktop or phone home screen. Projects stay in THIS browser on
+              THIS device only — nothing is sent to a cloud database and nothing syncs across browsers or computers.
+              Export a backup file to move devices.
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-3">

@@ -65,9 +65,9 @@ export const SOFTWARE_CATALOGUE: SoftwareItem[] = [
     availability: "publisher-unavailable",
     beginnerPriority: "blocked",
     installSteps: [
-      "Check the SD card that came in the PlaySmart box. Some units shipped with the installer or ready-to-print test files on the card.",
+      "Check the SD card that came in the PlaySmart box. Some units shipped with the installer or ready-to-print sample files on the card — copy everything to your PC before changing anything.",
       "If you already have SmartPrep installed on another Windows PC you own, you can copy your own installation or installer — never download it from a mirror site.",
-      "Otherwise install UltiMaker Cura below and contact Denner UK to request the official Polaroid PlaySmart Cura guide and material profiles.",
+      "If you only have UltiMaker Cura 5.14.0, do NOT assume it is a drop-in replacement: Polaroid's V1.1 Cura guide was written for Cura 4.5.0 with extra Polaroid profile files. Contact Denner UK to request the official PlaySmart Cura profiles and verified start/end G-code before printing a Cura-sliced file.",
       "Do not use random serial numbers or third-party 'cracked' installers.",
     ],
     sourceNote:
@@ -120,7 +120,7 @@ export const SOFTWARE_CATALOGUE: SoftwareItem[] = [
     whatItDoes:
       "Free, open-source slicing software. Slices an .stl, .obj or .3mf model into thin layers and saves a G-code file.",
     whyYouNeedIt:
-      "PlaySmart owners: Polaroid's own guide recommends Cura as the alternative when SmartPrep is unavailable.",
+      "Only needed if your original SD card has no sample print and you want to slice your own model. Polaroid documented Cura historically — but Cura 5.14.0 is NOT yet verified end-to-end for the PlaySmart.",
     publisher: "UltiMaker B.V.",
     officialPageUrl: "https://ultimaker.com/software/ultimaker-cura/",
     officialPageLabel: "UltiMaker Cura official download page",
@@ -144,21 +144,23 @@ export const SOFTWARE_CATALOGUE: SoftwareItem[] = [
     relevantPrinters: ["playsmart"],
     printerCompatibility: {
       playsmart:
-        "Documented by Polaroid's Cura Installation Guide (V1.1). NO built-in PlaySmart profile in Cura 5.14.0: add a Custom FFF printer (120 × 120 × 120 mm, heated bed, 1.75 mm). Polaroid's material profile files are no longer hosted officially.",
+        "Download verified; PlaySmart setup NOT verified end-to-end. Polaroid's Cura Installation Guide V1.1 targeted Cura 4.5.0 plus extra Polaroid printer/material profile files. Cura 5.14.0 has no Polaroid profiles, and its generic Custom FFF start/end G-code and PlaySmart temperatures are UNVERIFIED. Check /first-print before slicing.",
       "modelsmart-250s":
         "NO VERIFIED INFORMATION — Cura outputs standard G-code, while the ModelSmart 250S expects Polaroid Prep files. Do not use Cura for the 250S.",
       "other-polaroid": "NO VERIFIED INFORMATION.",
     },
     availability: "verified-download",
-    beginnerPriority: "start-here",
+    beginnerPriority: "when-needed",
     installSteps: [
-      "Download the Windows x64 EXE (most Windows 11 Pro PCs are x64). Choose ARM64 only if Settings > System > About says ARM-based processor.",
-      "Double-click the downloaded file and approve the Windows User Account Control prompt only if it names UltiMaker.",
-      "Follow the installer, then choose Skip when asked to sign in.",
-      "Add a non-networked printer > Custom > Custom FFF Printer and follow Lesson 6 for the documented PlaySmart machine dimensions.",
+      "First check your original PlaySmart SD card on the First Print page — a genuine ready-made sample file needs no slicer at all.",
+      "Download the Windows x64 EXE (most Windows 11 PCs are x64). Choose ARM64 only if Settings > System > About says ARM-based processor.",
+      "Right-click the installer > Properties > Digital Signatures and confirm UltiMaker, then run it. Click Skip when Cura offers an account.",
+      "Know the version gap: Polaroid's Cura Installation Guide V1.1 was written for Cura 4.5.0 and separate Polaroid profile files that are no longer hosted officially. Menus in Cura 5.14.0 look different.",
+      "If adding a Custom FFF Printer in Cura 5.14.0 (Add a non-networked printer > Custom > Custom FFF Printer), only Polaroid's machine dimensions are verified: 120 × 120 × 120 mm, Heated Bed ticked, 1.75 mm filament.",
+      "STOP before printing: do NOT print with Cura's default Custom FFF start/end G-code or guessed temperatures. Verify PlaySmart start/end G-code and material temperatures from original Polaroid profiles/media or Denner UK first (see First Print).",
     ],
     sourceNote:
-      "Version and asset names verified via official Ultimaker/Cura GitHub release 5.14.0 (published 2026-11-05) and ultimaker.com. Cura 5.14.0 definition tree contains no Polaroid files.",
+      "Software download verified via official Ultimaker/Cura GitHub release 5.14.0 (published 2026-11-05) and ultimaker.com. Cura 5.14.0 definition tree contains no Polaroid files. Polaroid Cura Installation Guide V1.1 targets Cura 4.5.0; PlaySmart start/end G-code and temperatures in Cura 5.14.0 remain UNVERIFIED.",
   },
   {
     id: "tinkercad",
@@ -301,7 +303,8 @@ export const SOFTWARE_CATALOGUE: SoftwareItem[] = [
     costNote: "Free and open source (AGPL).",
     relevantPrinters: ["playsmart", "modelsmart-250s", "other-polaroid"],
     printerCompatibility: {
-      playsmart: "NO VERIFIED PROFILE — use Cura (documented by Polaroid) or original SmartPrep instead.",
+      playsmart:
+        "NO VERIFIED PROFILE — use an original SD-card sample print or original SmartPrep. Cura 5.14.0 also lacks verified PlaySmart G-code/profiles (Polaroid's V1.1 guide was for Cura 4.5.0).",
       "modelsmart-250s": "NO VERIFIED PROFILE — not compatible with Polaroid Prep's file workflow.",
       "other-polaroid": "NO VERIFIED INFORMATION.",
     },

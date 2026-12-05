@@ -33,8 +33,7 @@ import {
   type Project,
   type ProjectFileMeta,
 } from "@/lib/db";
-import { exportFullBackup } from "@/lib/backup";
-import { downloadBlob } from "@/lib/geometry";
+import { downloadFullBackupAndRecord } from "@/lib/backupExport";
 import { formatBytes, formatDateTime } from "@/lib/format";
 
 interface FolderData {
@@ -107,19 +106,12 @@ export default function FilesPage() {
   const handleExportAll = async () => {
     setExporting(true);
     try {
-      const { blob, filename, projectCount } = await exportFullBackup();
-      downloadBlob(blob, filename);
-      const entry: BackupHistoryEntry = {
-        id: `${Date.now()}`,
-        type: "export-all",
-        filename,
-        projectCount,
-        createdAt: new Date().toISOString(),
-      };
-      const next = [entry, ...history].slice(0, 25);
-      await setMeta("backup-history", next);
+      const { entry, history: next } = await downloadFullBackupAndRecord();
       setHistory(next);
-      showToast(`Saved full backup of ${projectCount} project${projectCount === 1 ? "" : "s"} as ${filename}.`, "success");
+      showToast(
+        `Saved full backup of ${entry.projectCount} project${entry.projectCount === 1 ? "" : "s"} as ${entry.filename}.`,
+        "success",
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not create the backup.", "error");
     } finally {
@@ -146,8 +138,9 @@ export default function FilesPage() {
           <p className="text-accent font-extrabold uppercase tracking-wider text-sm">File management</p>
           <h1 className="mt-1 text-3xl sm:text-4xl font-extrabold text-text">Files &amp; Backups</h1>
           <p className="mt-2 text-lg text-muted max-w-2xl">
-            Everything is sorted into six clear folders automatically. Back up your whole library into one file you
-            can keep on a USB stick.
+            Everything is sorted into six clear folders automatically. Projects live in THIS browser on THIS computer
+            only — they never sync to another browser, PC or phone. Export a .my3dprint file (projects, models, photos
+            &amp; print logs) onto a USB stick or another folder to protect or move them. Lesson ticks stay in this browser.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row flex-wrap gap-3">

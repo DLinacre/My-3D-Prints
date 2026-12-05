@@ -1,63 +1,126 @@
 "use client";
 
 import { createContext, useCallback, useContext, type ReactNode } from "react";
-import { getPrinter, isVerifiedPrinter, PRINTERS, type PrinterId, type PrinterProfile } from "@/data/printers";
+import {
+  getPrinter,
+  isVerifiedPrinter,
+  PRINTERS,
+  type PrinterId,
+  type PrinterProfile,
+  type VerifiedPrinterId,
+} from "@/data/printers";
 import { LESSONS } from "@/data/lessons";
 import { createLocalStorageStore } from "@/lib/localStore";
 
 const STATE_KEY = "my3dprints:state:v1";
 
+export type SdSampleStatus = "unknown" | "has-sample" | "no-sample";
+
 export interface LearnerState {
+  /** Physically confirmed printer (label + visual features checked in person). */
   printerId: PrinterId | null;
+  /**
+   * "Not arrived yet" expectation. NEVER unlocks machine lessons:
+   * `hasVerifiedPrinter` only ever inspects `printerId`.
+   */
+  expectedPrinterId: VerifiedPrinterId | null;
   customModelName: string;
   serialNote: string;
   completedLessons: number[];
   lessonStepIndex: Record<string, number>;
   setupChecklist: Record<string, boolean>;
   firstPrintMilestones: Record<string, boolean>;
+  preArrivalChecklist: Record<string, boolean>;
+  firstPrintChecklist: Record<string, boolean>;
+  firstPrintSdStatus: SdSampleStatus;
 }
 
 const DEFAULT_STATE: LearnerState = {
   printerId: null,
+  expectedPrinterId: null,
   customModelName: "",
   serialNote: "",
   completedLessons: [],
   lessonStepIndex: {},
   setupChecklist: {},
   firstPrintMilestones: {},
+  preArrivalChecklist: {},
+  firstPrintChecklist: {},
+  firstPrintSdStatus: "unknown",
 };
 
-const learnerStore = createLocalStorageStore<LearnerState>(STATE_KEY, DEFAULT_STATE, (raw) => {
-  const parsed = (raw ?? {}) as Partial<LearnerState>;
+function parseBoolRecord(raw: unknown): Record<string, boolean> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "boolean") out[key] = value;
+  }
+  return out;
+}
+
+function parseStepIndexRecord(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+      out[key] = Math.floor(value);
+    }
+  }
+  return out;
+}
+
+export function sanitiseLearnerState(raw: unknown): LearnerState {
+  const parsed = (raw && typeof raw === "object" ? raw : {}) as Partial<LearnerState>;
   const validPrinter =
     parsed.printerId && typeof parsed.printerId === "string" && parsed.printerId in PRINTERS
       ? (parsed.printerId as PrinterId)
       : null;
+  // Defensive: if a confirmed printer exists, never also treat an expected printer as active.
+  const validExpected =
+    validPrinter === null && isVerifiedPrinter(parsed.expectedPrinterId) ? parsed.expectedPrinterId : null;
   return {
     printerId: validPrinter,
+    expectedPrinterId: validExpected,
     customModelName: typeof parsed.customModelName === "string" ? parsed.customModelName.slice(0, 80) : "",
     serialNote: typeof parsed.serialNote === "string" ? parsed.serialNote.slice(0, 80) : "",
     completedLessons: Array.isArray(parsed.completedLessons)
-      ? parsed.completedLessons.filter((n): n is number => typeof n === "number")
+      ? parsed.completedLessons.filter((n): n is number => typeof n === "number" && Number.isInteger(n))
       : [],
-    lessonStepIndex:
-      parsed.lessonStepIndex && typeof parsed.lessonStepIndex === "object" ? parsed.lessonStepIndex : {},
-    setupChecklist:
-      parsed.setupChecklist && typeof parsed.setupChecklist === "object" ? parsed.setupChecklist : {},
-    firstPrintMilestones:
-      parsed.firstPrintMilestones && typeof parsed.firstPrintMilestones === "object"
-        ? parsed.firstPrintMilestones
-        : {},
+    lessonStepIndex: parseStepIndexRecord(parsed.lessonStepIndex),
+    setupChecklist: parseBoolRecord(parsed.setupChecklist),
+    firstPrintMilestones: parseBoolRecord(parsed.firstPrintMilestones),
+    preArrivalChecklist: parseBoolRecord(parsed.preArrivalChecklist),
+    firstPrintChecklist: parseBoolRecord(parsed.firstPrintChecklist),
+    firstPrintSdStatus:
+      parsed.firstPrintSdStatus === "has-sample" || parsed.firstPrintSdStatus === "no-sample"
+        ? parsed.firstPrintSdStatus
+        : "unknown",
   };
-});
+}
+
+export const learnerStore = createLocalStorageStore<LearnerState>(STATE_KEY, DEFAULT_STATE, sanitiseLearnerState);
+
+function stripMachineProgress(prev: LearnerState): Pick<LearnerState, "lessonStepIndex" | "completedLessons"> {
+  return {
+    // Keep general lesson completion, but clear machine-specific step positions when switching machines.
+    lessonStepIndex: {},
+    completedLessons: prev.completedLessons.filter((lessonId) => {
+      const lesson = LESSONS.find((l) => l.id === lessonId);
+      return lesson ? !lesson.requiresVerifiedPrinter : false;
+    }),
+  };
+}
 
 interface PrinterContextValue {
   state: LearnerState;
   hydrated: boolean;
   printer: PrinterProfile;
   printerId: PrinterId | null;
+  expectedPrinterId: VerifiedPrinterId | null;
   hasVerifiedPrinter: boolean;
+  hasExpectedPrinter: boolean;
   selectPrinter: (id: PrinterId, customModelName?: string) => void;
+  setExpectedPrinter: (id: VerifiedPrinterId | null) => void;
   clearPrinter: () => void;
   setSerialNote: (note: string) => void;
   setLessonStepIndex: (lessonSlug: string, index: number) => void;
@@ -65,6 +128,9 @@ interface PrinterContextValue {
   resetLesson: (lessonId: number, slug: string) => void;
   toggleChecklist: (key: string) => void;
   toggleMilestone: (key: string) => void;
+  togglePreArrivalItem: (key: string) => void;
+  toggleFirstPrintCheck: (key: string) => void;
+  setFirstPrintSdStatus: (status: SdSampleStatus) => void;
   resetAllProgress: () => void;
   nextRecommendedLesson: { id: number; slug: string; title: string; stepIndex: number } | null;
   completedCount: number;
@@ -77,34 +143,43 @@ export function PrinterProvider({ children }: { children: ReactNode }) {
 
   const selectPrinter = useCallback((id: PrinterId, customModelName = "") => {
     learnerStore.update((prev) => {
-      const changed = prev.printerId !== id;
+      const changed = prev.printerId !== id || prev.expectedPrinterId !== null;
       return {
         ...prev,
         printerId: id,
+        expectedPrinterId: null,
         customModelName: id === "other-polaroid" ? customModelName : "",
-        // Keep general lesson completion, but clear machine-specific step positions when switching machines.
-        lessonStepIndex: changed ? {} : prev.lessonStepIndex,
-        completedLessons: changed
-          ? prev.completedLessons.filter((lessonId) => {
-              const lesson = LESSONS.find((l) => l.id === lessonId);
-              return lesson ? !lesson.requiresVerifiedPrinter : false;
-            })
-          : prev.completedLessons,
+        firstPrintChecklist: changed ? {} : prev.firstPrintChecklist,
+        firstPrintSdStatus: changed ? "unknown" : prev.firstPrintSdStatus,
+        ...(changed ? stripMachineProgress(prev) : {}),
       };
     });
+  }, []);
+
+  const setExpectedPrinter = useCallback((id: VerifiedPrinterId | null) => {
+    learnerStore.update((prev) => ({
+      ...prev,
+      // Expected is NEVER a confirmed printerId.
+      printerId: null,
+      expectedPrinterId: id,
+      customModelName: "",
+      serialNote: "",
+      firstPrintChecklist: {},
+      firstPrintSdStatus: "unknown",
+      ...stripMachineProgress(prev),
+    }));
   }, []);
 
   const clearPrinter = useCallback(() => {
     learnerStore.update((prev) => ({
       ...prev,
       printerId: null,
+      expectedPrinterId: null,
       customModelName: "",
       serialNote: "",
-      lessonStepIndex: {},
-      completedLessons: prev.completedLessons.filter((lessonId) => {
-        const lesson = LESSONS.find((l) => l.id === lessonId);
-        return lesson ? !lesson.requiresVerifiedPrinter : false;
-      }),
+      firstPrintChecklist: {},
+      firstPrintSdStatus: "unknown",
+      ...stripMachineProgress(prev),
     }));
   }, []);
 
@@ -157,6 +232,30 @@ export function PrinterProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const togglePreArrivalItem = useCallback((key: string) => {
+    learnerStore.update((prev) => ({
+      ...prev,
+      preArrivalChecklist: {
+        ...prev.preArrivalChecklist,
+        [key]: !prev.preArrivalChecklist[key],
+      },
+    }));
+  }, []);
+
+  const toggleFirstPrintCheck = useCallback((key: string) => {
+    learnerStore.update((prev) => ({
+      ...prev,
+      firstPrintChecklist: {
+        ...prev.firstPrintChecklist,
+        [key]: !prev.firstPrintChecklist[key],
+      },
+    }));
+  }, []);
+
+  const setFirstPrintSdStatus = useCallback((firstPrintSdStatus: SdSampleStatus) => {
+    learnerStore.update((prev) => ({ ...prev, firstPrintSdStatus }));
+  }, []);
+
   const resetAllProgress = useCallback(() => {
     learnerStore.update((prev) => ({
       ...prev,
@@ -164,11 +263,15 @@ export function PrinterProvider({ children }: { children: ReactNode }) {
       lessonStepIndex: {},
       setupChecklist: {},
       firstPrintMilestones: {},
+      preArrivalChecklist: {},
+      firstPrintChecklist: {},
+      firstPrintSdStatus: "unknown",
     }));
   }, []);
 
   const printer = getPrinter(state.printerId);
   const hasVerifiedPrinter = isVerifiedPrinter(state.printerId);
+  const hasExpectedPrinter = !hasVerifiedPrinter && state.expectedPrinterId !== null;
 
   let nextRecommendedLesson: PrinterContextValue["nextRecommendedLesson"] = null;
   for (const lesson of LESSONS) {
@@ -197,8 +300,11 @@ export function PrinterProvider({ children }: { children: ReactNode }) {
     hydrated,
     printer,
     printerId: state.printerId,
+    expectedPrinterId: hasExpectedPrinter ? state.expectedPrinterId : null,
     hasVerifiedPrinter,
+    hasExpectedPrinter,
     selectPrinter,
+    setExpectedPrinter,
     clearPrinter,
     setSerialNote,
     setLessonStepIndex,
@@ -206,6 +312,9 @@ export function PrinterProvider({ children }: { children: ReactNode }) {
     resetLesson,
     toggleChecklist,
     toggleMilestone,
+    togglePreArrivalItem,
+    toggleFirstPrintCheck,
+    setFirstPrintSdStatus,
     resetAllProgress,
     nextRecommendedLesson,
     completedCount,

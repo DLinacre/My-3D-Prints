@@ -1,10 +1,21 @@
 name: Build & Release Windows Helper
 
+# Release safety rules enforced in code:
+#  1. Only commits already merged into reviewed `main` via a pull request can release.
+#  2. Manual dispatch must run from `main` with `confirm_main_reviewed` explicitly true.
+#  3. package.json, tauri.conf.json and Cargo.toml versions on `main` must already
+#     match the tag — no unreviewed version rewriting during release.
+#  4. A native windows-latest Tauri build (Rust + WiX MSI + NSIS EXE) must succeed,
+#     pass binary header/size verification, and produce SHA256SUMS.txt FIRST.
+#  5. The publish job uses the protected `production-release` GitHub Environment,
+#     independently re-verifies `sha256sum -c SHA256SUMS.txt`, and uploads only the
+#     verified installers + SHA256SUMS.txt.
+
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. helper-v0.1.0)"
+        description: "Release tag to publish from reviewed main (e.g. helper-v0.1.0)"
         required: true
         type: string
       prerelease:
@@ -12,161 +23,205 @@ on:
         required: false
         default: false
         type: boolean
+      confirm_main_reviewed:
+        description: "Confirm this version has been reviewed and merged into main via PR"
+        required: true
+        default: false
+        type: boolean
   push:
     tags:
       - "helper-v*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windows-helper-release
   cancel-in-progress: false
 
 jobs:
-  build-windows-installer:
-    name: Build My-3D-Prints-Helper (.msi & .exe) on Windows
-    runs-on: windows-latest
-    timeout-minutes: 45
+  verify-main-gate:
+    name: Gate — reviewed main commit, merged PR & matching versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.gate.outputs.tag }}
+      version: ${{ steps.gate.outputs.version }}
+      prerelease: ${{ steps.gate.outputs.prerelease }}
+      commit: ${{ steps.gate.outputs.commit }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: desktop-launcher/package-lock.json
+          fetch-depth: 0
 
-      - name: Install stable Rust (MSVC)
-        uses: dtolnay/rust-toolchain@stable
+      - name: Enforce reviewed main, merged PR and version consistency
+        id: gate
+        env:
+          DISPATCH_TAG: ${{ inputs.tag }}
+          DISPATCH_PRERELEASE: ${{ inputs.prerelease }}
+          DISPATCH_CONFIRM: ${{ inputs.confirm_main_reviewed }}
+        run: |
+          set -euo pipefail
 
-      - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.ref_name }}" != "main" ]; then
+              echo "::error::Manual releases must be dispatched from the 'main' branch (was '${{ github.ref_name }}')."
+              exit 1
+            fi
+            if [ "$DISPATCH_CONFIRM" != "true" ]; then
+              echo "::error::You must tick 'confirm_main_reviewed' to publish a release."
+              exit 1
+            fi
+            TAG="$(printf '%s' "$DISPATCH_TAG" | tr -d '[:space:]')"
+            PRERELEASE="$DISPATCH_PRERELEASE"
+          else
+            TAG="${{ github.ref_name }}"
+            PRERELEASE="false"
+          fi
+
+          if ! [[ "$TAG" =~ ^helper-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' must match helper-v<semver>, e.g. helper-v0.1.0"
+            exit 1
+          fi
+          VERSION="${TAG#helper-v}"
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [[ "$VERSION" == *-* ]]; then
+            PRERELEASE="true"
+          fi
+          SHA="$(git rev-parse HEAD)"
+
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::Commit $SHA is NOT on origin/main. Merge the reviewed PR into main before releasing."
+            exit 1
+          fi
+
+          MERGED_PR_COUNT="$(gh api "repos/${{ github.repository }}/commits/${SHA}/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | length')"
+          if [ "$MERGED_PR_COUNT" -lt 1 ]; then
+            echo "::error::Commit $SHA has no merged pull request into main. Direct/unreviewed commits cannot be released."
+            exit 1
+          fi
+
+          PKG_VERSION="$(node -p "require('./desktop-launcher/package.json').version")"
+          TAURI_VERSION="$(node -p "require('./desktop-launcher/src-tauri/tauri.conf.json').version")"
+          CARGO_VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' desktop-launcher/src-tauri/Cargo.toml | head -n 1)"
+
+          if [ "$PKG_VERSION" != "$VERSION" ] || [ "$TAURI_VERSION" != "$VERSION" ] || [ "$CARGO_VERSION" != "$VERSION" ]; then
+            echo "::error::Version mismatch on main. Tag=$VERSION, package.json=$PKG_VERSION, tauri.conf.json=$TAURI_VERSION, Cargo.toml=$CARGO_VERSION."
+            echo "::error::Bump all versions (and Cargo.lock) in a reviewed PR on main BEFORE tagging."
+            exit 1
+          fi
+
+          if [ "$PRERELEASE" = "true" ] && ! [[ "$VERSION" == *-* ]]; then
+            echo "::error::Pre-release flag requires a pre-release semver suffix (e.g. 0.2.0-rc.1)."
+            exit 1
+          fi
+
+          echo "Verified reviewed main commit $SHA ($MERGED_PR_COUNT merged PR(s)) for $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "commit=$SHA" >> "$GITHUB_OUTPUT"
+
+  native-windows-build:
+    name: Native Windows build — compile & verify MSI + NSIS EXE
+    needs: verify-main-gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-installer.yml
+    with:
+      site_url: ${{ vars.MY3DPRINTS_SITE_URL || '' }}
+      retention_days: 30
+
+  publish-release:
+    name: Publish reviewed Windows Helper release (protected environment)
+    needs: [verify-main-gate, native-windows-build]
+    runs-on: ubuntu-latest
+    environment: production-release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ needs.verify-main-gate.outputs.tag }}
+      HELPER_VERSION: ${{ needs.verify-main-gate.outputs.version }}
+      IS_PRERELEASE: ${{ needs.verify-main-gate.outputs.prerelease }}
+      VERIFIED_COMMIT: ${{ needs.verify-main-gate.outputs.commit }}
+      BUILT_VERSION: ${{ needs.native-windows-build.outputs.version }}
+    steps:
+      - name: Download verified Windows build artifacts
+        uses: actions/download-artifact@v4
         with:
-          workspaces: desktop-launcher/src-tauri -> target
+          name: windows-helper-installers
+          path: release-assets
 
-      - name: Resolve release tag and version
-        shell: pwsh
-        id: meta
+      - name: Independently re-verify installers, manifest & SHA256SUMS.txt before publishing
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $tag = "${{ inputs.tag }}".Trim()
-            $pre = "${{ inputs.prerelease }}"
-          } else {
-            $tag = "${{ github.ref_name }}"
-            $pre = "false"
-          }
-          if ($tag -notmatch '^helper-v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
-            Write-Error "Tag '$tag' must look like helper-v0.1.0"
+          set -euo pipefail
+          if [ "$BUILT_VERSION" != "$HELPER_VERSION" ]; then
+            echo "::error::Native build produced version $BUILT_VERSION, expected $HELPER_VERSION."
             exit 1
-          }
-          $version = $tag -replace '^helper-v', ''
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "prerelease=$pre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Building tag $tag (version $version)"
+          fi
+          cd release-assets
+          MSI="My-3D-Prints-Helper-${HELPER_VERSION}-x64.msi"
+          EXE="My-3D-Prints-Helper-${HELPER_VERSION}-x64-setup.exe"
+          test -s "$MSI"
+          test -s "$EXE"
+          test -s SHA256SUMS.txt
+          test -s installer-manifest.json
 
-      - name: Sync version into package.json, tauri.conf.json and Cargo.toml
-        shell: pwsh
-        env:
-          HELPER_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $v = $env:HELPER_VERSION
-          Push-Location desktop-launcher
-          npm version $v --no-git-tag-version --allow-same-version
-          $confPath = "src-tauri/tauri.conf.json"
-          $conf = Get-Content $confPath -Raw | ConvertFrom-Json
-          $conf.version = $v
-          $conf | ConvertTo-Json -Depth 20 | Set-Content $confPath -Encoding utf8
-          $cargoPath = "src-tauri/Cargo.toml"
-          (Get-Content $cargoPath -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$v`"" | Set-Content $cargoPath -Encoding utf8NoBOM
-          Pop-Location
-
-      - name: Install Helper frontend dependencies
-        working-directory: desktop-launcher
-        run: npm ci
-
-      - name: Verify every catalogue URL matches the Rust allowlists
-        working-directory: desktop-launcher
-        run: npm run check:allowlist
-
-      - name: Build signed-by-publisher-check Tauri bundles (MSI + NSIS)
-        working-directory: desktop-launcher
-        env:
-          VITE_MY3DPRINTS_SITE_URL: ${{ vars.MY3DPRINTS_SITE_URL }}
-        run: npx tauri build --bundles msi,nsis
-
-      - name: Collect installers and generate SHA256SUMS.txt
-        shell: pwsh
-        id: collect
-        env:
-          HELPER_VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $v = $env:HELPER_VERSION
-          $out = Join-Path $env:GITHUB_WORKSPACE "release-assets"
-          New-Item -ItemType Directory -Force -Path $out | Out-Null
-
-          $bundleRoot = "desktop-launcher/src-tauri/target/release/bundle"
-          $msi = Get-ChildItem "$bundleRoot/msi/*.msi" | Select-Object -First 1
-          $exe = Get-ChildItem "$bundleRoot/nsis/*-setup.exe" | Select-Object -First 1
-          if (-not $msi -or -not $exe) {
-            Write-Error "Expected MSI and NSIS setup EXE were not produced."
+          MANIFEST_VERSION="$(node -p "require('./installer-manifest.json').version")"
+          if [ "$MANIFEST_VERSION" != "$HELPER_VERSION" ]; then
+            echo "::error::Manifest version $MANIFEST_VERSION != $HELPER_VERSION"
             exit 1
-          }
+          fi
 
-          $msiName = "My-3D-Prints-Helper-$v-x64.msi"
-          $exeName = "My-3D-Prints-Helper-$v-x64-setup.exe"
-          Copy-Item $msi.FullName (Join-Path $out $msiName)
-          Copy-Item $exe.FullName (Join-Path $out $exeName)
+          # Binary magic bytes re-checked independently of the Windows runner.
+          [ "$(head -c 8 "$MSI" | xxd -p)" = "d0cf11e0a1b11ae1" ] || { echo "::error::MSI missing OLE2 header"; exit 1; }
+          [ "$(head -c 2 "$EXE")" = "MZ" ] || { echo "::error::EXE missing MZ header"; exit 1; }
 
-          $lines = @()
-          foreach ($name in @($msiName, $exeName)) {
-            $hash = (Get-FileHash (Join-Path $out $name) -Algorithm SHA256).Hash.ToLowerInvariant()
-            $lines += "$hash  $name"
-          }
-          $lines -join "`n" | Set-Content (Join-Path $out "SHA256SUMS.txt") -Encoding ascii
+          # Only the two installers may be listed in SHA256SUMS.txt.
+          LISTED="$(wc -l < SHA256SUMS.txt)"
+          [ "$LISTED" -eq 2 ] || { echo "::error::SHA256SUMS.txt must list exactly 2 assets, found $LISTED"; exit 1; }
+          sha256sum -c SHA256SUMS.txt
+          ls -lh
 
-          Get-ChildItem $out | Format-Table Name, Length
-          "outdir=$out" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Create or update GitHub Release with installers
-        shell: pwsh
-        env:
-          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
-          HELPER_VERSION: ${{ steps.meta.outputs.version }}
-          IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+      - name: Create or update GitHub Release with verified assets & SHA256SUMS.txt
         run: |
-          $ErrorActionPreference = "Stop"
-          $tag = $env:RELEASE_TAG
-          $body = @"
-          ## My 3D Prints — Windows Helper $env:HELPER_VERSION
+          set -euo pipefail
+          cat > release-notes.md <<EOF
+          ## My 3D Prints — Windows Helper ${HELPER_VERSION}
 
           Free, open-source Windows 11 companion for Polaroid PlaySmart & ModelSmart 250S owners.
 
-          - **Recommended:** ``My-3D-Prints-Helper-$env:HELPER_VERSION-x64.msi`` (or the ``-setup.exe`` NSIS installer).
-          - Verify your download against ``SHA256SUMS.txt`` before running.
-          - This build is **not code-signed with a paid certificate**: Windows SmartScreen may warn. Only proceed if you downloaded it from this official ``DLinacre/My-3D-Prints`` release and its SHA-256 matches.
+          - **Recommended:** \`My-3D-Prints-Helper-${HELPER_VERSION}-x64.msi\` (or the \`-x64-setup.exe\` NSIS installer).
+          - **Verify before running:** compare your download with \`SHA256SUMS.txt\` (PowerShell: \`Get-FileHash .\\<file> -Algorithm SHA256\`).
+          - **Build provenance:** compiled natively on \`windows-latest\` (Rust + WiX + NSIS) from reviewed \`main\` commit \`${VERIFIED_COMMIT}\`; binary headers and SHA-256 hashes verified before upload.
+          - **Code signing:** not signed with a paid Authenticode certificate — Windows SmartScreen may warn. Only proceed if you downloaded it from this official \`DLinacre/My-3D-Prints\` release and its SHA-256 matches \`SHA256SUMS.txt\`.
           - WebView2 Evergreen bootstrapper is embedded visibly (never installed silently).
 
-          Safety: the Helper never runs installers, disables Windows security or stores passwords/serials.
-          "@
-          $body | Out-File -FilePath "$env:TEMP/helper-release-notes.md" -Encoding utf8
+          Safety: the Helper never runs installers, disables Windows security, or stores passwords/serials.
+          EOF
 
-          $exists = $false
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) { $exists = $true }
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release $RELEASE_TAG already exists. Tags are immutable; bump the version in a reviewed PR instead of overwriting a published release."
+            exit 1
+          fi
 
-          if (-not $exists) {
-            $argsList = @("release", "create", $tag, "--title", "Windows Helper $env:HELPER_VERSION", "--notes-file", "$env:TEMP/helper-release-notes.md")
-            if ($env:IS_PRERELEASE -eq "true") { $argsList += "--prerelease" }
-            gh @argsList
-          } else {
-            gh release edit $tag --notes-file "$env:TEMP/helper-release-notes.md"
-          }
-
-          gh release upload $tag release-assets/* --clobber
-          Write-Host "Published Windows Helper assets under tag $tag — /launcher now detects them automatically."
+          ARGS=(
+            release create "$RELEASE_TAG"
+            --target "$VERIFIED_COMMIT"
+            --title "Windows Helper $HELPER_VERSION"
+            --notes-file release-notes.md
+            release-assets/My-3D-Prints-Helper-"$HELPER_VERSION"-x64.msi
+            release-assets/My-3D-Prints-Helper-"$HELPER_VERSION"-x64-setup.exe
+            release-assets/SHA256SUMS.txt
+          )
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          gh "${ARGS[@]}"
+          echo "Published verified Windows Helper $HELPER_VERSION — /launcher now detects the installers."
